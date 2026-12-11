@@ -1,0 +1,19 @@
+# virtualenvs / caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# secrets — never tracked
+.env
+.env.*
+
+# local builder template (template.example.json IS tracked)
+template.json
+
+# server backups of overwritten stories
+stories/*.bak
+
+# local dbs / scratch
+*.db
+scratch/

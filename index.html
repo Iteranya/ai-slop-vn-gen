@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Slop VN Gen — a month in 30 days</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Georgia, 'Times New Roman', serif; background:#14100d; color:#ece4d8; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px 20px 64px; }
+  header h1 { font-size: 28px; margin: 4px 0 2px; letter-spacing:.5px; }
+  header p { color:#b8a88f; margin: 0 0 18px; font-style: italic; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  select, input[type=text], input[type=number], textarea {
+    background:#241c15; color:#ece4d8; border:1px solid #4a3826; border-radius:8px;
+    padding:8px 10px; font: inherit; font-size:14px;
+  }
+  textarea { width:100%; resize: vertical; }
+  button {
+    background:#7a4b21; color:#fff5e8; border:1px solid #a06a34; border-radius:8px;
+    padding:9px 16px; font: inherit; font-size:15px; cursor:pointer;
+  }
+  button:hover { background:#96602c; }
+  button:disabled { opacity:.45; cursor:wait; }
+  button.secondary { background:#2e241a; border-color:#4a3826; color:#d9c9ae; }
+  button.danger { background:#5a2018; border-color:#8a3527; }
+  details { background:#1d1712; border:1px solid #3a2c1e; border-radius:10px; padding:12px 16px; margin:14px 0; }
+  summary { cursor:pointer; font-variant: small-caps; letter-spacing:1px; color:#d9c9ae; }
+  details .body { margin-top:12px; display:grid; gap:10px; }
+  label { font-size:13px; color:#b8a88f; display:grid; gap:4px; }
+  .stage { background:#1d1712; border:1px solid #3a2c1e; border-radius:14px; padding:26px 28px; margin-top:16px; min-height:340px; }
+  .stage .kicker { font-size:12px; letter-spacing:2px; text-transform:uppercase; color:#c99b5f; }
+  .stage h2 { margin:6px 0 4px; font-size:26px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px; }
+  .chip { font-size:12px; background:#2e241a; border:1px solid #4a3826; border-radius:999px; padding:3px 10px; color:#d9c9ae; }
+  #prose { font-size:18px; line-height:1.75; white-space:pre-wrap; color:#f2ead9; }
+  #prose .placeholder { color:#8a7a63; font-style:italic; }
+  #status { color:#c99b5f; font-style:italic; min-height:1.2em; margin:10px 0; font-size:14px; }
+  .progress { height:8px; background:#2e241a; border-radius:99px; overflow:hidden; margin:14px 0; }
+  .progress > div { height:100%; background:#c99b5f; width:0%; transition: width .4s ease; }
+  #dayList { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap:6px; margin-top:10px; }
+  #dayList button { text-align:left; font-size:13px; padding:8px 10px; background:#241c15; border:1px solid #3a2c1e; color:#d9c9ae; }
+  #dayList button.current { border-color:#c99b5f; color:#fff5e8; }
+  #buildLog { background:#120d09; border:1px solid #3a2c1e; border-radius:8px; padding:10px; font-size:12px;
+    max-height:220px; overflow:auto; white-space:pre-wrap; margin:0; }
+  .controls { display:grid; gap:12px; margin-top:16px; }
+  .hint { font-size:13px; color:#8a7a63; }
+  code { color:#c99b5f; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AI Slop VN Gen</h1>
+    <p>One month. Thirty days. The whole story is written upfront — the prose is written live, today by today.</p>
+  </header>
+
+  <div class="row">
+    <select id="storySelect" title="Story"></select>
+    <button class="secondary" id="reloadBtn" type="button">Reload</button>
+    <button class="danger" id="deleteBtn" type="button" title="Delete the selected story file">Delete story</button>
+    <label style="display:flex; flex-direction:row; align-items:center; gap:6px; margin-left:auto;">
+      <input type="checkbox" id="narrateToggle" checked> AI narration
+    </label>
+  </div>
+
+  <details id="builderPanel">
+    <summary>Build a new 30-day story</summary>
+    <div class="body">
+      <label>Character text (paste the card / description)
+        <textarea id="buildCharacter" rows="7" placeholder="Name, who they are, how they talk, what they want…"></textarea>
+      </label>
+      <div class="row">
+        <label style="flex:1;">Title (optional) <input type="text" id="buildTitle" placeholder="Leave blank and the AI names it"></label>
+        <label style="flex:1;">Genre <input type="text" id="buildGenre" placeholder="slice-of-life, mystery, romance…"></label>
+      </div>
+      <div class="row">
+        <label style="flex:1;">Tone <input type="text" id="buildTone" placeholder="gentle, tense, bittersweet…"></label>
+      </div>
+      <label>Premise — what happens over the month? (required)
+        <input type="text" id="buildPremise" placeholder="e.g. She inherits a lighthouse café and has 30 days to decide whether to sell it">
+      </label>
+      <label>Ending hint (optional)
+        <input type="text" id="buildEnding" placeholder="e.g. She keeps the café but changes what it is">
+      </label>
+      <label>Notes / musts &amp; don'ts (optional)
+        <textarea id="buildNotes" rows="3"></textarea>
+      </label>
+      <div class="row">
+        <button id="buildBtn" type="button">Generate the month</button>
+        <span class="hint">Runs 3 model calls per act, then saves to <code>stories/</code>. Minutes on a small local model.</span>
+      </div>
+      <pre id="buildLog" hidden></pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>AI provider</summary>
+    <div class="body">
+      <div class="row">
+        <label style="flex:2;">Base URL <input type="text" id="providerBase" placeholder="http://localhost:5001/v1"></label>
+        <label style="flex:1;">Model <input type="text" id="providerModel" placeholder="koboldcpp"></label>
+      </div>
+      <label>API key (only needed for cloud providers; stored server-side in memory, never sent back)
+        <input type="text" id="providerKey" placeholder="leave blank to keep the current key" autocomplete="off">
+      </label>
+      <div class="row">
+        <label style="display:flex; flex-direction:row; align-items:center; gap:6px;">
+          <input type="checkbox" id="providerClearKey"> clear key
+        </label>
+        <button id="providerApply" type="button">Apply</button>
+        <span class="hint" id="providerStatus"></span>
+      </div>
+      <p class="hint">Presets: KoboldCpp <code>http://localhost:5001/v1</code> · Ollama <code>http://localhost:11434/v1</code> ·
+      OpenRouter <code>https://openrouter.ai/api/v1</code> · OpenAI <code>https://api.openai.com/v1</code></p>
+    </div>
+  </details>
+
+  <div class="progress"><div id="progressBar"></div></div>
+
+  <section class="stage">
+    <div class="kicker" id="stageKicker">No story loaded</div>
+    <h2 id="stageTitle">Pick a story above</h2>
+    <div class="chips" id="stageChips"></div>
+    <div id="prose"><span class="placeholder">The sample story (<code>stories/sample_first_month.json</code>) works with no AI at all. Turn narration on and give the server a model and each day gets written live.</span></div>
+    <div id="status"></div>
+  </section>
+
+  <div class="controls">
+    <label>Direct today's scene (optional nudge — can't change the plot)
+      <input type="text" id="directionInput" placeholder="e.g. keep it quiet, let her almost say it and stop">
+    </label>
+    <div class="row">
+      <button id="nextBtn" type="button" disabled>Begin Day 1</button>
+      <button id="restartBtn" class="secondary" type="button" disabled>Restart</button>
+      <span class="hint" id="dayCounter"></span>
+    </div>
+  </div>
+
+  <details>
+    <summary>All 30 days</summary>
+    <div id="dayList"><p class="hint">Load a story to see its month at a glance. Clicking a day jumps the reader there.</p></div>
+  </details>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let STORY = null;
+let idx = 0;              // index into STORY.days
+let started = false;
+let narrating = false;
+let proseHistory = [];    // finished prose for earlier days (continuity)
+let currentFile = "";
+
+// --- streaming helper: POST, read SSE "data: {json}" events -----------------
+async function streamPost(url, payload, onEvent) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok || !r.body) {
+    let msg = "HTTP " + r.status;
+    try { const d = await r.json(); if (d.error) msg = d.error; } catch (e) { /* ignore */ }
+    throw new Error(msg);
+  }
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buf.indexOf("\n\n")) >= 0) {
+      const block = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      for (const line of block.split("\n")) {
+        if (line.startsWith("data:")) {
+          try { onEvent(JSON.parse(line.slice(5).trim())); } catch (e) { /* partial line */ }
+        }
+      }
+    }
+  }
+}
+
+// --- story loading -----------------------------------------------------------
+async function loadStoryList(prefer) {
+  const sel = $("storySelect");
+  try {
+    const r = await fetch("/stories.json");
+    const data = await r.json();
+    const files = data.files || [];
+    sel.innerHTML = "";
+    for (const f of files) {
+      const opt = document.createElement("option");
+      opt.value = f; opt.textContent = f.replace(/\.json$/, "").replace(/_/g, " ");
+      sel.appendChild(opt);
+    }
+    if (!files.length) {
+      sel.innerHTML = '<option value="">(no stories in stories/)</option>';
+      $("nextBtn").disabled = true;
+      STORY = null;
+      return;
+    }
+    sel.value = (prefer && files.includes(prefer)) ? prefer
+      : (files.includes("sample_first_month.json") ? "sample_first_month.json" : files[0]);
+    await loadStory(sel.value);
+  } catch (e) {
+    $("status").textContent = "Could not list stories: " + e.message;
+  }
+}
+
+async function loadStory(file) {
+  currentFile = file;
+  const r = await fetch("/story?file=" + encodeURIComponent(file));
+  if (!r.ok) throw new Error("story not found: " + file);
+  STORY = await r.json();
+  STORY.days = (STORY.days || []).slice().sort((a, b) => a.day - b.day);
+  idx = 0; started = false; proseHistory = [];
+  $("deleteBtn").textContent = "Delete story";
+  $("deleteBtn").dataset.armed = "";
+  $("nextBtn").disabled = !STORY.days.length;
+  $("nextBtn").textContent = "Begin Day 1";
+  $("restartBtn").disabled = true;
+  $("dayCounter").textContent = STORY.days.length ? `0 / ${STORY.days.length} days read` : "";
+  renderChrome();
+  renderDayList();
+  $("prose").innerHTML = '<span class="placeholder">Press “Begin Day 1”. The month is already written — today’s prose ' +
+    ($("narrateToggle").checked ? 'will be written live by the model.' : 'will be shown as the stored beat (narration is off).') + "</span>";
+  $("status").textContent = "";
+}
+
+function scene() { return STORY && STORY.days[idx]; }
+
+function renderChrome() {
+  const s = scene();
+  if (!s) {
+    $("stageKicker").textContent = "No story loaded";
+    $("stageTitle").textContent = "Pick a story above";
+    $("stageChips").innerHTML = "";
+    $("progressBar").style.width = "0%";
+    return;
+  }
+  $("stageKicker").textContent = `${STORY.title || "Untitled"} — Act ${s.act} · Day ${s.day} of ${STORY.days.length}`;
+  $("stageTitle").textContent = s.title || `Day ${s.day}`;
+  const chips = [];
+  if (s.location) chips.push(s.location);
+  if (s.mood) chips.push(s.mood);
+  $("stageChips").innerHTML = chips.map(c => `<span class="chip"></span>`)
+    .join("");
+  [...$("stageChips").children].forEach((el, i) => { el.textContent = chips[i]; });
+  $("progressBar").style.width = ((idx + (started ? 1 : 0)) / STORY.days.length * 100) + "%";
+  document.querySelectorAll("#dayList button").forEach((b, i) =>
+    b.classList.toggle("current", started && i === idx));
+}
+
+function renderDayList() {
+  const wrap = $("dayList");
+  wrap.innerHTML = "";
+  if (!STORY) return;
+  STORY.days.forEach((d, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = `Day ${d.day} · ${d.title || d.beat || ""}`;
+    b.onclick = () => { jumpTo(i); };
+    wrap.appendChild(b);
+  });
+}
+
+function jumpTo(i) {
+  if (!STORY || narrating || i < 0 || i >= STORY.days.length) return;
+  idx = i;
+  if (proseHistory.length > idx) proseHistory = proseHistory.slice(0, idx);
+  renderDay(i);
+}
+
+// --- reading one day ---------------------------------------------------------
+async function renderDay(i) {
+  const s = STORY.days[i];
+  if (!s) return;
+  started = true; narrating = true;
+  $("restartBtn").disabled = false;
+  $("nextBtn").disabled = true;
+  $("directionInput").disabled = true;
+  $("dayCounter").textContent = `${s.day} / ${STORY.days.length} days read`;
+  renderChrome();
+  const proseEl = $("prose");
+  proseEl.textContent = "";
+  $("status").textContent = "Writing today…";
+
+  const fallback = s.fallback || s.beat || "";
+  const direction = $("directionInput").value.trim();
+  let finalText = "";
+
+  if (!$("narrateToggle").checked) {
+    finalText = fallback;
+    $("status").textContent = "Narration off — showing today’s beat.";
+  } else {
+    try {
+      let streamed = "";
+      await streamPost("/narrate-stream", {
+        story: STORY, day: s.day,
+        recent_prose: proseHistory.slice(-2),
+        direction,
+      }, (ev) => {
+        if (ev.thinking) $("status").textContent = "The model is thinking…";
+        else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
+        else if (ev.done) finalText = ev.text || streamed;
+        else if (ev.error) { finalText = ev.text || fallback; $("status").textContent = "Narration failed — showing today’s beat."; }
+      });
+      if (!finalText) finalText = fallback;
+    } catch (e) {
+      finalText = fallback;
+      $("status").textContent = "Narration unavailable (" + e.message + ") — showing today’s beat.";
+    }
+  }
+
+  proseEl.textContent = finalText;
+  proseHistory[idx] = finalText;
+  $("directionInput").value = "";
+  $("directionInput").disabled = false;
+  $("status").textContent = "";
+  narrating = false;
+  $("nextBtn").disabled = false;
+  $("nextBtn").textContent = (idx >= STORY.days.length - 1) ? "The End — Restart" : `Next: Day ${STORY.days[idx + 1].day}`;
+  renderChrome();
+}
+
+$("nextBtn").onclick = () => {
+  if (!STORY || narrating) return;
+  if (!started) { renderDay(0); return; }
+  if (idx >= STORY.days.length - 1) { loadStory(currentFile); return; }
+  idx += 1;
+  renderDay(idx);
+};
+$("restartBtn").onclick = () => { if (STORY && !narrating) loadStory(currentFile); };
+$("storySelect").onchange = () => { if ($("storySelect").value) loadStory($("storySelect").value); };
+$("reloadBtn").onclick = () => loadStoryList(currentFile);
+
+// two-step delete (no native confirm — it blocks the page thread)
+$("deleteBtn").onclick = async () => {
+  const btn = $("deleteBtn");
+  if (!currentFile) return;
+  if (btn.dataset.armed !== "1") {
+    btn.dataset.armed = "1";
+    btn.textContent = "Click again to delete " + currentFile;
+    return;
+  }
+  const r = await fetch("/story-delete", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file: currentFile }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { $("status").textContent = "Delete failed: " + (d.error || r.status); btn.dataset.armed = ""; btn.textContent = "Delete story"; return; }
+  STORY = null; currentFile = "";
+  $("stageKicker").textContent = "Deleted";
+  $("stageTitle").textContent = currentFile || "Story deleted";
+  $("prose").textContent = "That story file is gone. The .bak backup still sits in stories/ if you saved over it before.";
+  loadStoryList();
+};
+
+// --- provider panel ----------------------------------------------------------
+async function loadProvider() {
+  try {
+    const cfg = await (await fetch("/config")).json();
+    $("providerBase").value = cfg.base_url || "";
+    $("providerModel").value = cfg.model || "";
+    $("providerStatus").textContent = cfg.has_key ? "a key is set server-side" : "no key set (fine for local models)";
+  } catch (e) { $("providerStatus").textContent = "server config unreachable"; }
+}
+$("providerApply").onclick = async () => {
+  const keyEl = $("providerKey");
+  const payload = {
+    base_url: $("providerBase").value.trim(),
+    model: $("providerModel").value.trim(),
+    api_key: $("providerClearKey").checked ? "" : (keyEl.value || null),
+  };
+  const r = await fetch("/config", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { $("providerStatus").textContent = "failed: " + (d.error || r.status); return; }
+  keyEl.value = ""; $("providerClearKey").checked = false;
+  loadProvider();
+};
+
+// --- builder -----------------------------------------------------------------
+$("buildBtn").onclick = async () => {
+  const log = $("buildLog");
+  log.hidden = false; log.textContent = "";
+  const btn = $("buildBtn"); btn.disabled = true;
+  const payload = {
+    title: $("buildTitle").value.trim(),
+    character_text: $("buildCharacter").value.trim(),
+    request: {
+      genre: $("buildGenre").value.trim(),
+      tone: $("buildTone").value.trim(),
+      premise: $("buildPremise").value.trim(),
+      ending_hint: $("buildEnding").value.trim(),
+      user_notes: $("buildNotes").value.trim(),
+    },
+  };
+  try {
+    await streamPost("/build-story-stream", payload, (ev) => {
+      if (ev.step) log.textContent += "\n→ " + ev.step + "\n";
+      else if (ev.text && !ev.done) { log.textContent = (log.textContent + ev.text).slice(-4000); }
+      else if (ev.error) log.textContent += "\nERROR: " + ev.error + "\n";
+      else if (ev.done && ev.result) {
+        log.textContent += `\nDone: ${ev.result.title} (${ev.result.days} days) -> stories/${ev.result.file}\n`;
+        loadStoryList(ev.result.file);
+      }
+      log.scrollTop = log.scrollHeight;
+    });
+  } catch (e) {
+    log.textContent += "\nBuild failed: " + e.message + "\n";
+  }
+  btn.disabled = false;
+};
+
+loadProvider();
+loadStoryList();
+</script>
+</body>
+</html>

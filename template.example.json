@@ -1,0 +1,16 @@
+{
+  "title": "",
+  "character_text": "PASTE the character card text / description here, or pass a character file to builder.py instead.",
+  "request": {
+    "genre": "slice-of-life",
+    "tone": "gentle, wry",
+    "premise": "What happens over the month? One line. This is the one required field besides the character.",
+    "ending_hint": "Optional: how day 30 should land.",
+    "user_notes": "Optional: musts and don'ts for the generator."
+  },
+  "provider": {
+    "base_url": "http://localhost:5001/v1",
+    "model": "koboldcpp"
+  },
+  "output": ""
+}

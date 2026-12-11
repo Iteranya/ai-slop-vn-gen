@@ -1,0 +1,356 @@
+"""Local server for the 30-day VN: serves index.html, story files, live
+per-day narration (/narrate-stream, SSE), story building, and provider config.
+
+Run:  python serve.py     then open http://127.0.0.1:8000
+Stories are plain JSON files dropped in stories/ — no registry, no DB.
+The API key stays server-side (env or .env); /config never returns it.
+"""
+
+import argparse
+import json
+import os
+import queue
+import re
+import threading
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from generator import GenerationError, clean_narration, generate_story
+from llm import OpenAICompatibleLLM, load_api_key
+from models import StoryRequest, story_from_dict
+from prompts import narration_prompt
+
+ROOT = Path(__file__).resolve().parent
+INDEX = ROOT / "index.html"
+STORIES_DIR = ROOT / "stories"
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_") or "story"
+
+
+LLM = OpenAICompatibleLLM(
+    base_url=os.environ.get("OPENAI_BASE_URL", "http://localhost:5001/v1"),
+    api_key=load_api_key(ROOT),
+    model=os.environ.get("OPENAI_MODEL", "koboldcpp"),
+    temperature=0.75,
+)
+_LLM_LOCK = threading.Lock()
+
+
+# ---------------------------------------------------------------------------
+# config
+# ---------------------------------------------------------------------------
+
+def _config_dict() -> dict:
+    return {
+        "base_url": LLM.base_url,
+        "model": LLM.model,
+        "has_key": bool(LLM.api_key),
+        "timeout": LLM.timeout,
+    }
+
+
+def _apply_config(payload: dict) -> dict:
+    """api_key: null=keep, ""=clear, any other string=replace."""
+    base_url = (payload.get("base_url") or "").strip().rstrip("/")
+    model = (payload.get("model") or "").strip()
+    if not base_url.startswith(("http://", "https://")):
+        raise ValueError("base_url must start with http:// or https://")
+    if not model:
+        raise ValueError("model is required")
+    with _LLM_LOCK:
+        LLM.base_url = base_url
+        LLM.model = model
+        if payload.get("api_key") is not None:
+            LLM.api_key = payload["api_key"]
+        if "timeout" in payload:
+            raw = payload.get("timeout")
+            try:
+                val = int(raw) if raw not in (None, "") else 0
+            except (TypeError, ValueError):
+                val = 0
+            LLM.timeout = val or None
+    return _config_dict()
+
+
+def _provider_label() -> str:
+    return f"{LLM.model or '?'} @ {LLM.base_url or '?'}"
+
+
+# ---------------------------------------------------------------------------
+# story files
+# ---------------------------------------------------------------------------
+
+def _safe_story_path(name: str) -> Path:
+    name = (name or "").strip()
+    candidate = STORIES_DIR / name
+    if not name or Path(name).name != name or candidate.suffix != ".json":
+        raise ValueError("file must be a plain .json filename")
+    return candidate
+
+
+def _save_story(name: str, data) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError("story data must be a JSON object")
+    STORIES_DIR.mkdir(parents=True, exist_ok=True)
+    candidate = _safe_story_path(name)
+    if candidate.is_file():
+        (STORIES_DIR / (candidate.name + ".bak")).write_bytes(candidate.read_bytes())
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    candidate.write_text(text, encoding="utf-8")
+    return {"file": candidate.name, "bytes": len(text.encode("utf-8"))}
+
+
+def _delete_story(name: str) -> dict:
+    candidate = _safe_story_path(name)
+    if not candidate.is_file():
+        raise ValueError("story not found")
+    candidate.unlink()
+    return {"file": candidate.name, "deleted": True}
+
+
+# ---------------------------------------------------------------------------
+# generation + narration
+# ---------------------------------------------------------------------------
+
+def _prepare_build(payload: dict):
+    text = (payload.get("character_text") or "").strip()
+    if not text:
+        raise ValueError("character_text is required — paste the character text")
+    raw_req = payload.get("request") or {}
+    request = StoryRequest(
+        genre=(raw_req.get("genre") or "").strip(),
+        tone=(raw_req.get("tone") or "").strip(),
+        premise=(raw_req.get("premise") or "").strip(),
+        ending_hint=(raw_req.get("ending_hint") or "").strip(),
+        user_notes=(raw_req.get("user_notes") or "").strip(),
+    )
+    if not request.premise:
+        raise ValueError("a premise is required — one line: what happens this month?")
+    title = (payload.get("title") or "").strip()
+    file_name = (payload.get("file") or "").strip() or None
+    return text, request, title, file_name
+
+
+def _finish_build(story, file_name) -> dict:
+    name = file_name or (_slug(story.title) + ".json")
+    result = _save_story(name, asdict(story))
+    return {**result, "title": story.title, "days": len(story.days or [])}
+
+
+def _scene_for(story, day_number):
+    for scene in story.days or []:
+        if scene.day == day_number:
+            return scene
+    raise ValueError(f"story has no day {day_number}")
+
+
+def _build_narration_prompt(payload: dict) -> tuple[str, str]:
+    story = story_from_dict(payload["story"])
+    scene = _scene_for(story, int(payload.get("day") or 1))
+    previous_beats = [
+        f"Day {d.day} — {d.title}: {d.beat}"
+        for d in (story.days or []) if d.day < scene.day
+    ][-5:]
+    prompt = narration_prompt(
+        story, scene, previous_beats,
+        recent_prose=[str(p) for p in (payload.get("recent_prose") or [])],
+        direction=str(payload.get("direction") or ""),
+    )
+    fallback = scene.fallback or scene.beat or ""
+    return prompt, fallback
+
+
+def _narrate(payload: dict) -> str:
+    prompt, fallback = _build_narration_prompt(payload)
+    return clean_narration(LLM.complete(prompt), fallback)
+
+
+# ---------------------------------------------------------------------------
+# HTTP handler
+# ---------------------------------------------------------------------------
+
+class Handler(BaseHTTPRequestHandler):
+    wbufsize = 0  # unbuffered: streamed chunks must reach the browser now
+
+    def log_message(self, format, *args):
+        pass  # quiet
+
+    def _send(self, code, body: bytes, content_type):
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, code, obj):
+        self._send(code, json.dumps(obj).encode(), "application/json")
+
+    def _sse_start(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+    def _narrate_stream(self, payload):
+        try:
+            prompt, fallback = _build_narration_prompt(payload)
+        except Exception as e:
+            self._json(400, {"error": str(e)})
+            return
+        self._sse_start()
+
+        def push(obj):
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+            self.wfile.flush()
+
+        chunks: list[str] = []
+        try:
+            with _LLM_LOCK:
+                for chunk in LLM.stream_send(
+                        prompt, on_reasoning=lambda t: push({"thinking": t})):
+                    chunks.append(chunk)
+                    push({"text": chunk})
+            push({"done": True, "text": clean_narration("".join(chunks), fallback)})
+        except Exception as e:
+            push({"error": str(e), "text": fallback})
+
+    def _build_stream(self, payload):
+        try:
+            text, request, title, file_name = _prepare_build(payload)
+        except ValueError as e:
+            self._json(400, {"error": str(e)})
+            return
+        self._sse_start()
+
+        def push(obj):
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+            self.wfile.flush()
+
+        events: queue.Queue = queue.Queue()
+
+        def worker():
+            try:
+                with _LLM_LOCK:
+                    story = generate_story(
+                        text, LLM, request=request, title=title,
+                        on_step=lambda s: events.put({"step": s}),
+                        on_chunk=lambda c: events.put({"text": c}),
+                        on_thinking=lambda t: events.put({"thinking": t}))
+                events.put({"step": "saving story…"})
+                events.put({"done": True, "result": _finish_build(story, file_name)})
+            except GenerationError as e:
+                events.put({"error": f"{e} | provider: {_provider_label()}"})
+            except Exception as e:
+                events.put({"error": f"{type(e).__name__}: {e} | provider: {_provider_label()}"})
+            finally:
+                events.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
+        while True:
+            item = events.get()
+            if item is None:
+                break
+            try:
+                push(item)
+            except (BrokenPipeError, ConnectionResetError):
+                break
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/config":
+            self._json(200, _config_dict())
+        elif parsed.path == "/stories.json":
+            files = sorted(p.name for p in STORIES_DIR.glob("*.json")) if STORIES_DIR.exists() else []
+            self._json(200, {"files": files})
+        elif parsed.path == "/story":
+            name = (parse_qs(parsed.query).get("file") or [""])[0]
+            try:
+                candidate = _safe_story_path(name)
+                if candidate.is_file():
+                    self._send(200, candidate.read_bytes(), "application/json")
+                    return
+            except ValueError:
+                pass
+            self._json(404, {"error": "story not found"})
+        elif parsed.path in ("/", "/index.html"):
+            if INDEX.is_file():
+                self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+            else:
+                self._send(404, b"index.html not found", "text/plain")
+        else:
+            self._send(404, b"not found", "text/plain")
+
+    def do_POST(self):
+        allowed = ("/narrate", "/narrate-stream", "/config", "/story-save",
+                   "/story-delete", "/build-story", "/build-story-stream")
+        if self.path not in allowed:
+            self._send(404, b"not found", "text/plain")
+            return
+        payload: dict = {}
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            if self.path == "/config":
+                self._json(200, _apply_config(payload))
+            elif self.path == "/story-save":
+                self._json(200, _save_story(payload.get("file") or "", payload.get("data")))
+            elif self.path == "/story-delete":
+                self._json(200, _delete_story(payload.get("file") or ""))
+            elif self.path == "/build-story-stream":
+                self._build_stream(payload)
+            elif self.path == "/build-story":
+                text, request, title, file_name = _prepare_build(payload)
+                try:
+                    with _LLM_LOCK:
+                        story = generate_story(text, LLM, request=request, title=title)
+                except GenerationError as e:
+                    raise ValueError(f"{e} | provider: {_provider_label()}") from e
+                self._json(200, _finish_build(story, file_name))
+            elif self.path == "/narrate-stream":
+                self._narrate_stream(payload)
+            else:  # /narrate
+                with _LLM_LOCK:
+                    text_out = _narrate(payload)
+                self._json(200, {"text": text_out})
+        except Exception as e:
+            if self.path in ("/config", "/story-save", "/story-delete", "/build-story"):
+                self._json(400, {"error": str(e)})
+            elif self.path == "/narrate":
+                # Never break the read: hand back the day's fallback beat.
+                fallback = ""
+                try:
+                    _, fallback = _build_narration_prompt(payload)
+                except Exception:
+                    fallback = str(payload.get("fallback") or "")
+                self._json(200, {"text": fallback, "error": str(e)})
+            # stream paths already reported (or errored before headers value_errors)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="AI Slop VN Gen — 30-day linear visual novel server")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--model", default=None, help="override LLM model id")
+    parser.add_argument("--timeout", type=int, default=None,
+                        help="per-request LLM timeout in seconds (0 = no timeout)")
+    args = parser.parse_args()
+    if args.model:
+        LLM.model = args.model
+    if args.timeout is not None:
+        LLM.timeout = args.timeout or None
+
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"Serving http://{args.host}:{args.port}  (model: {LLM.model or 'unset'} @ {LLM.base_url or '?'})")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()
