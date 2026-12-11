@@ -1,9 +1,12 @@
-"""Stdlib unittest suite: schedule invariants, parser enforcement,
-end-to-end generation with a fake LLM, story round-trip, serve path safety.
+"""Stdlib unittest suite: schedule invariants (any length), parser
+enforcement + resolved-request merge, end-to-end generation with a fake
+LLM at a non-default length, sample round-trip, serve safety/validation.
 
 Run:  python -m unittest discover -s tests -v
 """
 
+import json
+import re
 import sys
 import unittest
 from dataclasses import asdict
@@ -12,139 +15,218 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from generator import GenerationError, generate_story
-from models import StoryRequest, story_from_dict
-from parser import parse_days
+from models import StoryRequest, WorldTerm, story_from_dict
+from parser import extract_events, extract_list, extract_persona, resolve_request
+from prompts import brief_block
 from schedule import design_schedule
 
 
 class ScheduleTests(unittest.TestCase):
-    def test_thirty_sequential_days(self):
-        slots = design_schedule()
-        self.assertEqual([s.day for s in slots], list(range(1, 31)))
+    def test_any_length_one_slot_per_turn(self):
+        for total in (3, 7, 12, 30, 45):
+            slots = design_schedule(total)
+            self.assertEqual([s.turn for s in slots], list(range(1, total + 1)))
+            self.assertEqual(len({s.slot_id for s in slots}), total)  # unique ids
+            self.assertTrue(all(s.purpose and s.mood_hint for s in slots))
 
-    def test_shape_opening_midpoint_epilogue(self):
-        slots = {s.day: s for s in design_schedule()}
+    def test_shape_scales(self):
+        slots = {s.turn: s for s in design_schedule(30)}
         self.assertIn("Opening", slots[1].purpose)
         self.assertIn("Midpoint", slots[16].purpose)
         self.assertIn("Climax", slots[29].purpose)
-        self.assertIn("Epilogue", slots[30].purpose)
-        self.assertEqual([slots[1].act, slots[30].act], [1, 3])
-        self.assertEqual(slots[16].act, 2)
+        self.assertIn("epilogue", slots[30].purpose)
+        small = {s.turn: s for s in design_schedule(7)}
+        self.assertIn("epilogue", small[7].purpose)
+        self.assertEqual(small[7].act, 3)
+
+    def test_length_bounds(self):
+        with self.assertRaises(ValueError):
+            design_schedule(2)
+        with self.assertRaises(ValueError):
+            design_schedule(366)
 
 
 class ParserTests(unittest.TestCase):
-    def test_pipe_lines_fill_slots(self):
-        slots = design_schedule()[:3]
-        text = (
-            "Day 1 | Arrival | Dock | hopeful | She arrives by ferry.\n"
-            "Day 2 | The Regulars | Café | warm | She meets everyone.\n"
-            "Day 3 | Inventory | Storeroom | uneasy | She finds the ledgers.\n"
-        )
-        scenes = parse_days(text, slots)
-        self.assertEqual(len(scenes), 3)
-        self.assertEqual(scenes[0].title, "Arrival")
-        self.assertEqual(scenes[0].location, "Dock")
-        self.assertEqual(scenes[0].beat, "She arrives by ferry.")
-        self.assertEqual(scenes[0].fallback, "She arrives by ferry.")
-        self.assertTrue(all(s.purpose for s in scenes))
+    def test_persona_labeled_lines_with_continuation(self):
+        persona = extract_persona(
+            "Name: Test Person\n"
+            "Appearance: Tall,\n"
+            "grey coat and a hat.\n"
+            "Speech style: Flat, precise.\n"
+            "Traits: stubborn, dry, kind\n"
+            "Goal: Finish the month.\n"
+            "Flaw: Never asks for help.\n"
+            "Base prompt: tall woman, grey coat\n"
+            "Short desc: A tester who tests things.\n")
+        self.assertEqual(persona.name, "Test Person")
+        self.assertEqual(persona.appearance, "Tall, grey coat and a hat.")
+        self.assertEqual(persona.traits, ["stubborn", "dry", "kind"])
+        self.assertEqual(persona.id, "test_person")
 
-    def test_missing_days_and_junk_get_fallbacks(self):
-        slots = design_schedule()[:3]
-        text = "nonsense line\nDay 2 | Only Day | Here | calm | Beat two.\nDay 99 | Nope | X | Y | Z\n"
-        scenes = parse_days(text, slots)
-        self.assertEqual([s.day for s in scenes], [1, 2, 3])
-        self.assertEqual(scenes[1].title, "Only Day")
-        self.assertTrue(scenes[0].beat)   # schedule-derived, not empty
-        self.assertTrue(scenes[2].beat)
-        self.assertNotIn("Nope", [s.title for s in scenes])
+    def test_extract_list_strips_numbering(self):
+        arc = extract_list("1. (turns 1-3) Arrives somewhere.\n2. (turns 4-9) Everything breaks.\nplain line\n")
+        self.assertEqual(len(arc), 3)
+        self.assertTrue(arc[0].startswith("(turns 1-3)"))
 
-    def test_json_days_accepted(self):
-        slots = design_schedule()[:2]
-        text = ('[{"day": 1, "title": "JSON Day", "location": "Dock", '
-                '"mood": "calm", "beat": "JSON beat."}]')
-        scenes = parse_days(text, slots)
-        self.assertEqual(scenes[0].title, "JSON Day")
-        self.assertEqual(scenes[0].beat, "JSON beat.")
-        self.assertTrue(scenes[1].beat)  # filled
+    def test_events_json_enforced_and_filled(self):
+        slots = design_schedule(12)[:3]
+        persona = extract_persona("Name: T\nShort desc: Someone.\n")
+        payload = json.dumps({
+            "name": "Tale", "desc": "A premise.",
+            "events": [
+                {"id": "event_01", "name": "First", "desc": "She arrives.",
+                 "story": ["beat a", "beat b"], "turn": 99, "location": "Dock", "mood": "calm"},
+                {"id": "wrong_id", "name": "Second", "desc": "She settles.", "turn": 2},
+            ]})
+        events, data = extract_events(payload, slots, persona)
+        self.assertEqual([e.turn for e in events], [1, 2, 3])          # pinned, 99 ignored
+        self.assertEqual([e.id for e in events], ["event_01", "event_02", "event_03"])
+        self.assertEqual(events[0].story, ["beat a", "beat b"])
+        self.assertTrue(events[1].story)                                # fallback filled
+        self.assertTrue(events[2].story)                                # missing filled
+        self.assertEqual(events[2].purpose, slots[2].purpose)
+        self.assertEqual(data["name"], "Tale")
+
+    def test_resolved_request_wins_field_by_field(self):
+        human = StoryRequest(player_role="H", character_role="C", relationship="R",
+                             campaign_request="brief",
+                             glossary_request="define things",
+                             worldbuilding=[WorldTerm(term="Old", definition="human def")])
+        resolved = resolve_request(
+            {"player_role": "RESOLVED", "campaign_request": "resolved brief",
+             "worldbuilding": [{"term": "New", "definition": "authored def"}]},
+            human)
+        self.assertEqual(resolved.player_role, "RESOLVED")       # builder wins
+        self.assertEqual(resolved.character_role, "C")           # human fallback
+        self.assertEqual(resolved.worldbuilding[0].term, "New")  # authored glossary wins
+
+    def test_brief_block_output_vs_background(self):
+        req = StoryRequest(player_role="P", glossary_request="define the ferry",
+                           worldbuilding=[WorldTerm(term="Ferry", definition="")])
+        bg = brief_block(req, for_output=False)
+        out = brief_block(req, for_output=True)
+        self.assertIn("background", bg)          # early steps: context only
+        self.assertNotIn("AUTHOR the glossary", bg)
+        self.assertIn("AUTHOR the glossary", out)  # events step: authoring instructions
+        self.assertIn("- Ferry: (define this term", out)
 
 
 def fake_llm(prompt: str) -> str:
-    """Canned model: answers by the STEP marker in the prompt."""
-    if "STEP 1" in prompt:
+    """Canned model: answers by which original template is in the prompt."""
+    if "Extract character facts" in prompt:
         return (
-            "NAME: Test Person\n"
-            "DESCRIPTION: A test character who tests things.\n"
-            "PERSONALITY: Methodical.\n"
-            "SPEECH: Flat, precise.\n"
-            "APPEARANCE: Tall, grey coat.\n"
-            "TRAITS: stubborn, dry\n"
-            "GOAL: Finish the month.\n"
-            "FLAW: Never asks for help.\n"
+            "Name: Test Person\n"
+            "Appearance: Tall, grey coat.\n"
+            "Speech style: Flat, precise.\n"
+            "Traits: stubborn, dry\n"
+            "Goal: Finish the month.\n"
+            "Flaw: Never asks for help.\n"
+            "Base prompt: tall woman, grey coat\n"
+            "Short desc: A test character who tests things.\n"
         )
-    if "STEP 2" in prompt:
+    if "Write this character's story arc" in prompt:
         return (
-            "TITLE: The Test Month\n"
-            "PREMISE: Test Person spends a month testing a lighthouse.\n"
-            "ENDING: She signs the logbook and stays one more month.\n"
-            "GENRE: test drama\n"
-            "TONE: flat\n"
+            "1. (turns 1-3) She arrives to test the lighthouse.\n"
+            "2. (turns 4-8) The tests go wrong; her flaw bites.\n"
+            "3. (turns 9-12) She passes the final test her own way.\n"
         )
-    if "STEP 3" in prompt:
-        # Echo a valid line for every day number mentioned in the slice,
-        # in the exact pipe format, so the parser has real work to do.
-        import re
-        days = sorted({int(n) for n in re.findall(r"Day (\d+)", prompt)})
-        return "\n".join(
-            f"Day {d} | Title {d} | Place {d} | mood{d} | Beat for day {d} happens."
-            for d in days
-        )
+    if "Fill in the events below" in prompt:
+        # Slot lines look like: Turn 4 | Event | ... | event_04
+        turns = sorted({int(n) for n in re.findall(r"Turn (\d+) \| Event", prompt)})
+        events = [{
+            "id": f"event_{t:02d}", "name": f"Event {t}",
+            "desc": f"What happens on turn {t}.",
+            "story": [f"Beat one of {t}.", f"Beat two of {t}."],
+            "turn": t, "location": f"Place {t}", "mood": f"mood{t}",
+        } for t in turns]
+        payload = {"events": events}
+        if "AUTHOR the glossary" in prompt:  # first (act 1) batch carries the resolved request
+            payload.update({
+                "name": "The Test Story", "desc": "A test premise in two sentences. It tests things.",
+                "request": {
+                    "player_role": "the inspector",
+                    "character_role": "the tester",
+                    "relationship": "inspector and tester, wary professionals",
+                    "campaign_request": "resolved brief",
+                    "worldbuilding": [{"term": "The Light", "definition": "the lighthouse being tested"}],
+                }})
+        return json.dumps(payload)
     return ""
 
 
+FULL_REQUEST = StoryRequest(
+    player_role="the inspector", character_role="the tester",
+    relationship="wary professionals", campaign_request="test the lighthouse",
+    glossary_request="define the lighthouse and its customs")
+
+
 class GeneratorTests(unittest.TestCase):
-    def test_end_to_end_with_fake_llm(self):
+    def test_end_to_end_variable_length(self):
         steps = []
-        story = generate_story(
-            "whatever the card says", fake_llm,
-            request=StoryRequest(premise="A month of testing."),
-            on_step=steps.append)
-        self.assertEqual(story.title, "The Test Month")
-        self.assertEqual(story.character.name, "Test Person")
-        self.assertEqual(len(story.days), 30)
-        self.assertEqual([d.day for d in story.days], list(range(1, 31)))
-        self.assertEqual(story.days[0].beat, "Beat for day 1 happens.")
-        self.assertEqual(story.days[29].title, "Title 30")
-        self.assertEqual(len([s for s in steps if s.startswith("step 3")]), 3)
+        story = generate_story("card text", fake_llm, request=FULL_REQUEST,
+                               total_turns=12, on_step=steps.append)
+        self.assertEqual(story.name, "The Test Story")
+        self.assertEqual(story.persona.name, "Test Person")
+        self.assertEqual(story.total_turns, 12)
+        self.assertEqual(len(story.events), 12)
+        self.assertEqual([e.turn for e in story.events], list(range(1, 13)))
+        self.assertEqual(len({e.id for e in story.events}), 12)  # unique event per turn
+        self.assertTrue(all(e.story for e in story.events))
+        self.assertEqual(story.events[0].name, "Event 1")
+        # resolved request + authored glossary made it into the story
+        self.assertEqual(story.request.worldbuilding[0].term, "The Light")
+        self.assertEqual(story.request.player_role, "the inspector")
+        self.assertEqual(len([s for s in steps if s.startswith("step 4")]), 3)
+
+    def test_default_length_is_not_assumed_by_caller(self):
+        story = generate_story("card", fake_llm, request=FULL_REQUEST, total_turns=7)
+        self.assertEqual(len(story.events), 7)
+        self.assertEqual(story.events[-1].turn, 7)
+        self.assertIn("epilogue", story.events[-1].purpose)
 
     def test_garbage_reply_raises_named_error(self):
         with self.assertRaises(GenerationError) as ctx:
-            generate_story("text", lambda prompt: "lol no")
+            generate_story("text", lambda prompt: "lol no", request=FULL_REQUEST)
         self.assertIn("step 1", str(ctx.exception))
 
 
 class RoundTripTests(unittest.TestCase):
-    def test_sample_story_loads_with_30_days(self):
-        import json
+    def test_sample_story_schema(self):
         root = Path(__file__).resolve().parent.parent
         data = json.loads((root / "stories" / "sample_first_month.json").read_text(encoding="utf-8"))
         story = story_from_dict(data)
-        self.assertEqual(len(story.days), 30)
-        self.assertEqual(story.days[0].day, 1)
-        self.assertEqual(story.days[-1].day, 30)
-        self.assertTrue(all(d.beat and d.fallback for d in story.days))
-        # asdict -> from_dict is a faithful round trip
+        self.assertEqual(story.total_turns, len(story.events))
+        self.assertEqual([e.turn for e in story.events], list(range(1, len(story.events) + 1)))
+        self.assertEqual(len({e.id for e in story.events}), len(story.events))
+        self.assertTrue(all(e.story and e.fallback for e in story.events))
+        self.assertTrue(story.request.worldbuilding)      # resolved glossary present
+        self.assertEqual(story.persona.name, "Mara Venn")
+        self.assertNotIn("stats", data)                    # Stat is gone, schema-level
         again = story_from_dict(asdict(story))
-        self.assertEqual(again.days[15].title, story.days[15].title)
+        self.assertEqual(again.events[15].name, story.events[15].name)
 
 
-class ServeSafetyTests(unittest.TestCase):
+class ServeTests(unittest.TestCase):
     def test_story_path_rejects_traversal(self):
         import serve
         for bad in ("../serve.py", "sub/dir.json", "nope.txt", "", "..json"):
             with self.assertRaises(ValueError, msg=bad):
                 serve._safe_story_path(bad)
-        ok = serve._safe_story_path("sample_first_month.json")
-        self.assertEqual(ok.name, "sample_first_month.json")
+        self.assertEqual(serve._safe_story_path("sample_first_month.json").name,
+                         "sample_first_month.json")
+
+    def test_prepare_build_validation_and_turns(self):
+        import serve
+        base = {"character_text": "card",
+                "request": {"player_role": "p", "character_role": "c",
+                            "relationship": "r", "campaign_request": "brief",
+                            "glossary_request": "define things"}}
+        text, req, title, turns, fname = serve._prepare_build({**base, "total_turns": 9})
+        self.assertEqual(turns, 9)                       # length is a parameter
+        with self.assertRaises(ValueError):              # missing roles rejected
+            serve._prepare_build({"character_text": "card", "request": {"premise": "x"}})
+        with self.assertRaises(ValueError):              # absurd length rejected
+            serve._prepare_build({**base, "total_turns": 9999})
 
 
 if __name__ == "__main__":

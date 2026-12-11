@@ -1,24 +1,30 @@
-"""Story generation flow — the whole month, written upfront.
+"""Story generation flow — the whole story, written upfront.
 
     raw character text
-      -> (1) character facts   (labeled lines)   -> Character
-      -> (2) premise + ending  (labeled lines)
-      -> (3) day beats         (one call per act, pipe lines or JSON)
-      -> schedule.py slots     (day/act/purpose pinned by code throughout)
+      -> (1) character facts    (labeled lines)   -> Persona
+      -> (2) character arc      (numbered list)
+      -> (3) schedule           (deterministic code — one Event slot/turn)
+      -> (4) events per act     (JSON filling slots; first batch also
+                                 carries name/desc + the RESOLVED request
+                                 with authored worldbuilding glossary)
 
-Narration is NOT part of generation: days are written live, one at a time,
-by prompts.narration_prompt when the reader reaches them.
+Ported from ai-roguelite's generator.py; steps 3/6 of the original
+(stats, random pool) are gone, the scheduled-events JSON step became
+the only event step — one unique Event per turn, `total_turns` of them.
 
-Failures raise GenerationError naming the step, with a snippet of what the
-model actually replied. Never a bare None.
+Narration is NOT part of generation: turns are written live, one at a
+time, by prompts.narration_prompt when the reader reaches them.
+
+Failures raise GenerationError naming the step, with a snippet of what
+the model actually replied. Never a bare None.
 """
 
 import inspect
 
-from models import Character, Story, StoryRequest
-from parser import extract_character, extract_premise, parse_days
-from prompts import character_prompt, days_prompt, premise_prompt
-from schedule import DaySlot, design_schedule
+from models import Persona, Story, StoryRequest
+from parser import extract_events, extract_list, extract_persona, resolve_request
+from prompts import character_arc_prompt, character_prompt, scheduled_events_prompt
+from schedule import DEFAULT_TOTAL_TURNS, design_schedule
 
 
 class GenerationError(RuntimeError):
@@ -33,7 +39,7 @@ def _snippet(text: str) -> str:
 
 
 def _complete(llm, prompt: str, on_chunk=None, on_reasoning=None) -> str:
-    """Call any supported LLM shape: .complete(), .stream_send(), callable."""
+    """Call any supported LLM shape: .complete(), or a bare callable."""
     try:
         complete = getattr(llm, "complete", None)
         if callable(complete):
@@ -54,9 +60,9 @@ def _complete(llm, prompt: str, on_chunk=None, on_reasoning=None) -> str:
 
 
 def generate_story(character_text: str, llm, request: StoryRequest | None = None,
-                   title: str = "", total_days: int = 30,
+                   title: str = "", total_turns: int = DEFAULT_TOTAL_TURNS,
                    on_step=None, on_chunk=None, on_thinking=None) -> Story:
-    """Character text + brief -> complete Story with a beat for every day."""
+    """Character text + brief -> complete Story with one Event per turn."""
     def step(label):
         if on_step:
             on_step(label)
@@ -70,49 +76,65 @@ def generate_story(character_text: str, llm, request: StoryRequest | None = None
     # 1. Character facts
     step("step 1 (character facts)")
     result = call("step 1 (character facts)", character_prompt(character_text))
-    character = extract_character(result)
-    if not character.description and not character.personality:
+    try:
+        persona = extract_persona(result)
+    except Exception as e:
+        raise GenerationError(
+            "step 1 (character facts)",
+            f"reply did not parse ({type(e).__name__}: {e}); reply begins {_snippet(result)}") from e
+    if not persona.short_desc and not persona.appearance:
         raise GenerationError(
             "step 1 (character facts)",
             f"reply had no usable facts; reply begins {_snippet(result)}")
 
-    # 2. Premise + ending (the whole arc in miniature)
-    step("step 2 (premise and ending)")
-    result = call("step 2 (premise and ending)", premise_prompt(character, request))
-    parsed = extract_premise(result)
-    premise = parsed["premise"] or (request.premise if request else "")
-    if not premise:
+    # 2. Character arc
+    step("step 2 (character arc)")
+    result = call("step 2 (character arc)",
+                  character_arc_prompt(persona, total_turns, request))
+    arc = extract_list(result)
+    if not arc:
         raise GenerationError(
-            "step 2 (premise and ending)",
-            f"reply had no premise; reply begins {_snippet(result)}")
-    ending = parsed["ending"] or (request.ending_hint if request else "") or premise
-    story_title = (title or parsed["title"] or f"{character.name} — Thirty Days").strip()
-    if request is not None:
-        if not request.genre and parsed["genre"]:
-            request.genre = parsed["genre"]
-        if not request.tone and parsed["tone"]:
-            request.tone = parsed["tone"]
+            "step 2 (character arc)",
+            f"model returned no arc lines; reply begins {_snippet(result)}")
 
-    # 3. Day beats, one act at a time (small models, manageable replies)
-    slots = design_schedule(total_days)
-    days = []
-    for act in (1, 2, 3):
+    # 3. Schedule (deterministic — no LLM call): one Event slot per turn
+    step("step 3 (story schedule)")
+    slots = design_schedule(total_turns)
+
+    # 4. Events, one act batch at a time. The first batch's JSON also
+    # carries name/desc + the resolved request (worldbuilding authored).
+    events: list = []
+    story_name = (title or "").strip()
+    story_desc = ""
+    resolved = request
+    for act in sorted({s.act for s in slots}):
         act_slots = [s for s in slots if s.act == act]
-        if not act_slots:
-            continue
-        step(f"step 3 (day beats, act {act})")
-        result = call(f"step 3 (day beats, act {act})",
-                      days_prompt(character, premise, ending, act_slots))
-        days.extend(parse_days(result, act_slots))
+        step_name = f"step 4 (events, act {act})"
+        step(step_name)
+        result = call(step_name, scheduled_events_prompt(
+            persona, arc, act_slots, request, with_request=(act == min(s.act for s in slots))))
+        try:
+            batch, data = extract_events(result, act_slots, persona)
+        except Exception as e:
+            raise GenerationError(
+                step_name,
+                f"reply was not usable JSON ({type(e).__name__}: {e}); reply begins {_snippet(result)}") from e
+        events.extend(batch)
+        if act == min(s.act for s in slots):
+            story_name = story_name or (data.get("name") or "").strip()
+            story_desc = (data.get("desc") or "").strip()
+            resolved = resolve_request(data.get("request"), request)
 
-    days.sort(key=lambda d: d.day)
+    events.sort(key=lambda e: e.turn or 0)
+    if not story_name:
+        story_name = f"{persona.name or 'Untitled'} — A Story"
     return Story(
-        title=story_title,
-        premise=premise,
-        ending=ending,
-        character=character,
-        request=request,
-        days=days,
+        name=story_name,
+        desc=story_desc,
+        persona=persona,
+        events=events,
+        request=resolved,
+        total_turns=total_turns,
     )
 
 

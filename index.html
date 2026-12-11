@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Slop VN Gen — a month in 30 days</title>
+<title>AI Slop VN Gen — linear stories, one turn at a time</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -53,7 +53,7 @@
 <main>
   <header>
     <h1>AI Slop VN Gen</h1>
-    <p>One month. Thirty days. The whole story is written upfront — the prose is written live, today by today.</p>
+    <p>The whole story is written upfront — one unique event per turn, for as many turns as you ask for — and the prose is written live, turn by turn.</p>
   </header>
 
   <div class="row">
@@ -66,30 +66,34 @@
   </div>
 
   <details id="builderPanel">
-    <summary>Build a new 30-day story</summary>
+    <summary>Build a new story</summary>
     <div class="body">
       <label>Character text (paste the card / description)
         <textarea id="buildCharacter" rows="7" placeholder="Name, who they are, how they talk, what they want…"></textarea>
       </label>
       <div class="row">
         <label style="flex:1;">Title (optional) <input type="text" id="buildTitle" placeholder="Leave blank and the AI names it"></label>
-        <label style="flex:1;">Genre <input type="text" id="buildGenre" placeholder="slice-of-life, mystery, romance…"></label>
+        <label style="flex:1; max-width:180px;">Turns (length) <input type="number" id="buildTurns" value="30" min="3" max="365"></label>
       </div>
       <div class="row">
-        <label style="flex:1;">Tone <input type="text" id="buildTone" placeholder="gentle, tense, bittersweet…"></label>
+        <label style="flex:1;">Player's role (required) <input type="text" id="buildPlayerRole" placeholder="e.g. a guest who has come to stay for the season"></label>
+        <label style="flex:1;">Character's role (required) <input type="text" id="buildCharacterRole" placeholder="e.g. the disgraced heir running the family inn"></label>
       </div>
-      <label>Premise — what happens over the month? (required)
-        <input type="text" id="buildPremise" placeholder="e.g. She inherits a lighthouse café and has 30 days to decide whether to sell it">
+      <label>Relationship — player ↔ character (required)
+        <input type="text" id="buildRelationship" placeholder="e.g. strangers thrown together; the player can only witness and nudge">
+      </label>
+      <label>Story brief / goal (required) — genre, tone, what happens, musts &amp; don'ts
+        <textarea id="buildPremise" rows="3" placeholder="e.g. Slice-of-life coastal drama, gentle and wry. She inherits a lighthouse café and must decide in one season whether to sell it. No romance subplot."></textarea>
       </label>
       <label>Ending hint (optional)
         <input type="text" id="buildEnding" placeholder="e.g. She keeps the café but changes what it is">
       </label>
-      <label>Notes / musts &amp; don'ts (optional)
-        <textarea id="buildNotes" rows="3"></textarea>
+      <label>Glossary request (required unless you pre-supply terms) — free text: what should the builder define?
+        <textarea id="buildGlossary" rows="2" placeholder="e.g. the island, its ferry customs, the harbour company, any local slang"></textarea>
       </label>
       <div class="row">
-        <button id="buildBtn" type="button">Generate the month</button>
-        <span class="hint">Runs 3 model calls per act, then saves to <code>stories/</code>. Minutes on a small local model.</span>
+        <button id="buildBtn" type="button">Generate the story</button>
+        <span class="hint">Facts → arc → one unique event per turn (per act), glossary authored by the builder. Minutes on a small local model.</span>
       </div>
       <pre id="buildLog" hidden></pre>
     </div>
@@ -123,7 +127,7 @@
     <div class="kicker" id="stageKicker">No story loaded</div>
     <h2 id="stageTitle">Pick a story above</h2>
     <div class="chips" id="stageChips"></div>
-    <div id="prose"><span class="placeholder">The sample story (<code>stories/sample_first_month.json</code>) works with no AI at all. Turn narration on and give the server a model and each day gets written live.</span></div>
+    <div id="prose"><span class="placeholder">The sample story (<code>stories/sample_first_month.json</code>) works with no AI at all. Turn narration on and give the server a model and each turn gets written live.</span></div>
     <div id="status"></div>
   </section>
 
@@ -139,18 +143,18 @@
   </div>
 
   <details>
-    <summary>All 30 days</summary>
-    <div id="dayList"><p class="hint">Load a story to see its month at a glance. Clicking a day jumps the reader there.</p></div>
+    <summary>All turns</summary>
+    <div id="dayList"><p class="hint">Load a story to see its turns at a glance. Clicking a turn jumps the reader there.</p></div>
   </details>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 let STORY = null;
-let idx = 0;              // index into STORY.days
+let idx = 0;              // index into STORY.events
 let started = false;
 let narrating = false;
-let proseHistory = [];    // finished prose for earlier days (continuity)
+let proseHistory = [];    // finished prose for earlier turns (continuity)
 let currentFile = "";
 
 // --- streaming helper: POST, read SSE "data: {json}" events -----------------
@@ -217,22 +221,23 @@ async function loadStory(file) {
   const r = await fetch("/story?file=" + encodeURIComponent(file));
   if (!r.ok) throw new Error("story not found: " + file);
   STORY = await r.json();
-  STORY.days = (STORY.days || []).slice().sort((a, b) => a.day - b.day);
+  STORY.events = (STORY.events || []).slice().sort((a, b) => (a.turn || 0) - (b.turn || 0));
+  STORY.total_turns = STORY.total_turns || STORY.events.length;
   idx = 0; started = false; proseHistory = [];
   $("deleteBtn").textContent = "Delete story";
   $("deleteBtn").dataset.armed = "";
-  $("nextBtn").disabled = !STORY.days.length;
-  $("nextBtn").textContent = "Begin Day 1";
+  $("nextBtn").disabled = !STORY.events.length;
+  $("nextBtn").textContent = "Begin Turn 1";
   $("restartBtn").disabled = true;
-  $("dayCounter").textContent = STORY.days.length ? `0 / ${STORY.days.length} days read` : "";
+  $("dayCounter").textContent = STORY.events.length ? `0 / ${STORY.events.length} turns read` : "";
   renderChrome();
   renderDayList();
-  $("prose").innerHTML = '<span class="placeholder">Press “Begin Day 1”. The month is already written — today’s prose ' +
-    ($("narrateToggle").checked ? 'will be written live by the model.' : 'will be shown as the stored beat (narration is off).') + "</span>";
+  $("prose").innerHTML = '<span class="placeholder">Press “Begin Turn 1”. The story is already written — today’s prose ' +
+    ($("narrateToggle").checked ? 'will be written live by the model.' : 'will be shown as the stored beats (narration is off).') + "</span>";
   $("status").textContent = "";
 }
 
-function scene() { return STORY && STORY.days[idx]; }
+function scene() { return STORY && STORY.events[idx]; }
 
 function renderChrome() {
   const s = scene();
@@ -243,15 +248,15 @@ function renderChrome() {
     $("progressBar").style.width = "0%";
     return;
   }
-  $("stageKicker").textContent = `${STORY.title || "Untitled"} — Act ${s.act} · Day ${s.day} of ${STORY.days.length}`;
-  $("stageTitle").textContent = s.title || `Day ${s.day}`;
+  $("stageKicker").textContent = `${STORY.name || "Untitled"} — Act ${s.act} · Turn ${s.turn} of ${STORY.events.length}`;
+  $("stageTitle").textContent = s.name || `Turn ${s.turn}`;
   const chips = [];
   if (s.location) chips.push(s.location);
   if (s.mood) chips.push(s.mood);
   $("stageChips").innerHTML = chips.map(c => `<span class="chip"></span>`)
     .join("");
   [...$("stageChips").children].forEach((el, i) => { el.textContent = chips[i]; });
-  $("progressBar").style.width = ((idx + (started ? 1 : 0)) / STORY.days.length * 100) + "%";
+  $("progressBar").style.width = ((idx + (started ? 1 : 0)) / STORY.events.length * 100) + "%";
   document.querySelectorAll("#dayList button").forEach((b, i) =>
     b.classList.toggle("current", started && i === idx));
 }
@@ -260,17 +265,17 @@ function renderDayList() {
   const wrap = $("dayList");
   wrap.innerHTML = "";
   if (!STORY) return;
-  STORY.days.forEach((d, i) => {
+  STORY.events.forEach((d, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = `Day ${d.day} · ${d.title || d.beat || ""}`;
+    b.textContent = `Turn ${d.turn} · ${d.name || d.desc || ""}`;
     b.onclick = () => { jumpTo(i); };
     wrap.appendChild(b);
   });
 }
 
 function jumpTo(i) {
-  if (!STORY || narrating || i < 0 || i >= STORY.days.length) return;
+  if (!STORY || narrating || i < 0 || i >= STORY.events.length) return;
   idx = i;
   if (proseHistory.length > idx) proseHistory = proseHistory.slice(0, idx);
   renderDay(i);
@@ -278,37 +283,37 @@ function jumpTo(i) {
 
 // --- reading one day ---------------------------------------------------------
 async function renderDay(i) {
-  const s = STORY.days[i];
+  const s = STORY.events[i];
   if (!s) return;
   started = true; narrating = true;
   $("restartBtn").disabled = false;
   $("nextBtn").disabled = true;
   $("directionInput").disabled = true;
-  $("dayCounter").textContent = `${s.day} / ${STORY.days.length} days read`;
+  $("dayCounter").textContent = `${s.turn} / ${STORY.events.length} turns read`;
   renderChrome();
   const proseEl = $("prose");
   proseEl.textContent = "";
   $("status").textContent = "Writing today…";
 
-  const fallback = s.fallback || s.beat || "";
+  const fallback = s.fallback || ((s.story || []).join("\n\n")) || s.desc || "";
   const direction = $("directionInput").value.trim();
   let finalText = "";
 
   if (!$("narrateToggle").checked) {
     finalText = fallback;
-    $("status").textContent = "Narration off — showing today’s beat.";
+    $("status").textContent = "Narration off — showing today’s stored beats.";
   } else {
     try {
       let streamed = "";
       await streamPost("/narrate-stream", {
-        story: STORY, day: s.day,
+        story: STORY, turn: s.turn,
         recent_prose: proseHistory.slice(-2),
         direction,
       }, (ev) => {
         if (ev.thinking) $("status").textContent = "The model is thinking…";
         else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
         else if (ev.done) finalText = ev.text || streamed;
-        else if (ev.error) { finalText = ev.text || fallback; $("status").textContent = "Narration failed — showing today’s beat."; }
+        else if (ev.error) { finalText = ev.text || fallback; $("status").textContent = "Narration failed — showing today’s stored beats."; }
       });
       if (!finalText) finalText = fallback;
     } catch (e) {
@@ -324,14 +329,14 @@ async function renderDay(i) {
   $("status").textContent = "";
   narrating = false;
   $("nextBtn").disabled = false;
-  $("nextBtn").textContent = (idx >= STORY.days.length - 1) ? "The End — Restart" : `Next: Day ${STORY.days[idx + 1].day}`;
+  $("nextBtn").textContent = (idx >= STORY.events.length - 1) ? "The End — Restart" : `Next: Turn ${STORY.events[idx + 1].turn}`;
   renderChrome();
 }
 
 $("nextBtn").onclick = () => {
   if (!STORY || narrating) return;
   if (!started) { renderDay(0); return; }
-  if (idx >= STORY.days.length - 1) { loadStory(currentFile); return; }
+  if (idx >= STORY.events.length - 1) { loadStory(currentFile); return; }
   idx += 1;
   renderDay(idx);
 };
@@ -394,13 +399,16 @@ $("buildBtn").onclick = async () => {
   const btn = $("buildBtn"); btn.disabled = true;
   const payload = {
     title: $("buildTitle").value.trim(),
+    total_turns: parseInt($("buildTurns").value || "30", 10),
     character_text: $("buildCharacter").value.trim(),
     request: {
-      genre: $("buildGenre").value.trim(),
-      tone: $("buildTone").value.trim(),
+      player_role: $("buildPlayerRole").value.trim(),
+      character_role: $("buildCharacterRole").value.trim(),
+      relationship: $("buildRelationship").value.trim(),
+      campaign_request: $("buildPremise").value.trim(),
       premise: $("buildPremise").value.trim(),
       ending_hint: $("buildEnding").value.trim(),
-      user_notes: $("buildNotes").value.trim(),
+      glossary_request: $("buildGlossary").value.trim(),
     },
   };
   try {
@@ -409,7 +417,7 @@ $("buildBtn").onclick = async () => {
       else if (ev.text && !ev.done) { log.textContent = (log.textContent + ev.text).slice(-4000); }
       else if (ev.error) log.textContent += "\nERROR: " + ev.error + "\n";
       else if (ev.done && ev.result) {
-        log.textContent += `\nDone: ${ev.result.title} (${ev.result.days} days) -> stories/${ev.result.file}\n`;
+        log.textContent += `\nDone: ${ev.result.title} (${ev.result.turns} turns) -> stories/${ev.result.file}\n`;
         loadStoryList(ev.result.file);
       }
       log.scrollTop = log.scrollHeight;

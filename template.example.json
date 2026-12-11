@@ -1,12 +1,14 @@
 {
   "title": "",
-  "character_text": "PASTE the character card text / description here, or pass a character file to builder.py instead.",
+  "total_turns": 30,
+  "character_text": "PASTE the character card text here, or pass a character file to builder.py instead.",
   "request": {
-    "genre": "slice-of-life",
-    "tone": "gentle, wry",
-    "premise": "What happens over the month? One line. This is the one required field besides the character.",
-    "ending_hint": "Optional: how day 30 should land.",
-    "user_notes": "Optional: musts and don'ts for the generator."
+    "player_role": "Who is the reader/player in this story? (required)",
+    "character_role": "Who is the character in this story — their arc function? (required)",
+    "relationship": "Player <-> character relationship. (required)",
+    "campaign_request": "The story brief: genre, tone, goal, ending hint, musts/don'ts. (required)",
+    "glossary_request": "Free text: what terms/imagery should the builder define in the worldbuilding glossary? (required unless worldbuilding terms are pre-supplied below)",
+    "worldbuilding": []
   },
   "provider": {
     "base_url": "http://localhost:5001/v1",

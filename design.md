@@ -1,26 +1,43 @@
-# Design — ai-slop-vn-gen (DECIDED 2026-12-11)
+# Design — ai-slop-vn-gen (DECIDED 2026-12-11, revised same day)
 
-Remake of `ai-roguelite` with the RPG stripped out.
+Remake of `ai-roguelite` with the RPG stripped out — but ONLY the RPG.
 
 ## Settled decisions
-- A story is **30 days = one month**, told as a **linear visual novel**.
-  No stats, no training loop, no gates, no random pool, no fail state.
-- The AI generates the **entire story arc upfront**: premise, ending, and a
-  beat for every one of the 30 days. Code (not the LLM) owns the calendar:
-  act boundaries, day numbering, and each day's narrative purpose are fixed
-  slots the LLM merely fills with titles/locations/mood/beats.
-- Prose is written **live, per day**, at read time (`/narrate-stream`).
-  The beat for that day is the contract; the narrator may not contradict it.
-  Narration off/failed → the stored beat/fallback text is shown instead.
-- The reader's only interaction is advancing the day, optionally typing a
-  one-line "direction" nudging how today's scene is played. It cannot
-  change the plot — linear means linear.
-- Zero dependencies: Python ≥3.11 stdlib only (`urllib` LLM client,
-  `http.server`). One HTML file, no build step.
-- A playable sample story (`stories/sample_first_month.json`) is **tracked
-  in git** so a fresh clone runs with no LLM and no setup.
+- **Stat is gone.** No stats, training, gates, checks, or random pool —
+  nothing to fail at in a linear story.
+- **Event stays**, redefined: exactly **one unique Event per turn**
+  (no peculiar/special turns, no random-event pool). Every turn has its
+  own event with its own name/place/situation/outcome.
+- **Character creation + worldbuilding prompt engineering is kept**
+  from ai-roguelite, ported faithfully:
+  - Step 1 labeled-lines character-facts extraction → `Persona`
+    (appearance, speech style, traits, goal, flaw, base prompt, short desc).
+  - Step 2 numbered-list character arc over the story's turns.
+  - The story request mechanism: human brief (player role, character
+    role, relationship, campaign brief, glossary request) is
+    *background* in early steps and *authoring instructions* in the
+    events step, where the builder AI writes the RESOLVED request —
+    including authored `worldbuilding` glossary definitions — into the
+    output JSON. Parser merges resolved-wins / human-fallback.
+    The runtime narrator reads the resolved glossary, never the ask.
+- **Length is a parameter, not 30.** `total_turns` flows through
+  schedule → prompts → generator → serve → builder CLI (`--turns`) →
+  browser form. Default 30 (`DEFAULT_TOTAL_TURNS`), bounds 3..365.
+  Act shape (opening/settle/rise/midpoint/climax/epilogue purposes)
+  scales by relative position. The tracked sample happens to be a
+  30-turn story; the code assumes no length anywhere (labels read
+  `len(events)`/`total_turns`).
+- The AI generates the **entire story upfront** (facts → arc → schedule
+  → one event per turn, JSON per act). Prose is written **live per
+  turn** at read time; the event's beats are the contract; narration
+  off/failed → stored beats shown.
+- Reader interaction: advance the turn, optional one-line direction
+  nudge that cannot change the plot. Linear means linear.
+- Zero dependencies: Python ≥3.11 stdlib only. One HTML file.
+- A playable sample story is tracked in git (`stories/sample_first_month.json`,
+  already in the new schema) so a fresh clone runs with no LLM.
 - Repo: `Iteranya/ai-slop-vn-gen` (public, matching `ai-roguelite`).
 
 ## Explicitly not built
 PNG card ingestion/export, image generation, branching choices,
-save/resume of a half-read month, accounts/cloud.
+save/resume mid-story, accounts/cloud.

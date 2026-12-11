@@ -1,9 +1,10 @@
-"""Domain models for a 30-day linear story.
+"""Domain models — ai-roguelite's, minus Stat.
 
-Story  -> premise + ending + Character + request + list[DayScene] (len 30)
-DayScene is one day: fixed slot (day/act/purpose from schedule.py) plus the
-AI-filled title/location/mood/beat and a fallback prose used when live
-narration is off or fails.
+Kept from the original: Persona (character facts), WorldTerm / StoryRequest
+(the human's brief to the builder + the builder's resolved glossary),
+Event (story beats on a turn). Removed: Stat, StatCheck, Condition —
+there is nothing to train and no gate to pass in a linear story.
+A Story is the VN container: persona + request + one Event per turn.
 """
 
 from dataclasses import dataclass, field, fields, is_dataclass
@@ -11,53 +12,68 @@ from typing import Union, get_args, get_origin, get_type_hints
 
 
 @dataclass
-class Character:
+class Persona:
+    """Character facts, extracted from card text (generation step 1)."""
     id: str = ""
-    name: str = ""
-    description: str = ""       # who they are (from the source card/text)
-    personality: str = ""
-    speech_style: str = ""
-    appearance: str = ""
-    traits: list[str] = field(default_factory=list)
-    goal: str = ""
-    flaw: str = ""
+    name: str | None = None
+    nickname: str = ""
+    short_desc: str | None = None
+    long_desc: str | None = None
+    base_prompt: str | None = None
+    appearance: str | None = None
+    speech_style: str | None = None
+    traits: list[str] | None = None
+    goal: str | None = None
+    flaw: str | None = None
+    full_picture: str | None = None
 
 
 @dataclass
-class DayScene:
-    day: int = 0                # 1..30, pinned by schedule.py
-    act: int = 1                # 1..3, pinned by schedule.py
-    purpose: str = ""           # narrative job of this day, pinned by schedule.py
-    title: str = ""
+class Event:
+    """One day's beat. In this version there is exactly one per turn."""
+    id: str = ""
+    name: str = ""
+    desc: str = ""
+    story: list[str] | None = None
+    turn: int | None = None
+    purpose: str = ""
+    act: int = 1
     location: str = ""
     mood: str = ""
-    beat: str = ""              # one-sentence plot beat the narrator must honour
-    fallback: str = ""          # prose shown when narration is off/fails
+    fallback: str = ""
+
+
+@dataclass
+class WorldTerm:
+    term: str = ""
+    definition: str = ""
 
 
 @dataclass
 class StoryRequest:
-    genre: str = ""
-    tone: str = ""
-    premise: str = ""           # human-supplied: what this month is about
-    ending_hint: str = ""       # optional: how it should end
-    user_notes: str = ""        # optional free-text musts/don'ts
+    """HUMAN -> BUILDER input, resolved by the builder AI into the data
+    the story/narrator consumes (same mechanism as ai-roguelite's
+    CampaignRequest)."""
+    player_role: str = ""
+    character_role: str = ""
+    relationship: str = ""
+    campaign_request: str = ""
+    glossary_request: str = ""
+    worldbuilding: list[WorldTerm] | None = None
+    premise: str = ""       # shorthand folded into campaign_request when brief empty
+    ending_hint: str = ""   # shorthand, same
 
 
 @dataclass
 class Story:
     id: str = ""
-    title: str = ""
-    premise: str = ""           # AI-resolved premise (built from the request)
-    ending: str = ""            # AI-resolved ending, honoured on day 30
-    character: Character | None = None
+    name: str = ""
+    desc: str = ""
+    persona: Persona | None = None
+    events: list[Event] | None = None
     request: StoryRequest | None = None
-    days: list[DayScene] = field(default_factory=list)
+    total_turns: int = 30
 
-
-# ---------------------------------------------------------------------------
-# dict -> dataclass (used for story JSON files and /narrate payloads)
-# ---------------------------------------------------------------------------
 
 def from_dict(cls, data):
     if not isinstance(data, dict):
