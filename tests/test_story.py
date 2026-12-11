@@ -192,18 +192,18 @@ class ServeTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 serve._safe_story_path(bad)
 
-    def test_prepare_build_validation_and_turns(self):
+    def test_prepare_build_minimal_fields(self):
         import serve
-        base = {"character_text": "card",
-                "request": {"player_role": "p", "character_role": "c",
-                            "relationship": "r", "campaign_request": "brief",
-                            "glossary_request": "define things"}}
-        _, _, _, turns, _ = serve._prepare_build({**base, "total_turns": 9})
+        # Less to fiddle: character text is the only required input.
+        # Roles/relationship/glossary/premise are all AI-generated downstream.
+        text, req, title, turns, fname = serve._prepare_build(
+            {"character_text": "card", "total_turns": 9})
         self.assertEqual(turns, 9)
-        with self.assertRaises(ValueError):
-            serve._prepare_build({"character_text": "card", "request": {"premise": "x"}})
-        with self.assertRaises(ValueError):
-            serve._prepare_build({**base, "total_turns": 9999})
+        self.assertEqual(text, "card")
+        with self.assertRaises(ValueError):  # no character text still rejected
+            serve._prepare_build({"total_turns": 9})
+        with self.assertRaises(ValueError):  # absurd length rejected
+            serve._prepare_build({"character_text": "card", "total_turns": 9999})
 
 
 if __name__ == "__main__":

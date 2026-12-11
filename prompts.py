@@ -78,6 +78,9 @@ DEFINITION: <its definition in this world, one line>
 
 Rules: author definitions yourself — every term in the glossary request
 must come back defined. Use the character's goal and flaw where relevant.
+If the human left any field blank (roles, relationship, brief, glossary),
+INVENT a fitting one yourself from the character facts — never leave a
+resolved field empty, never copy a blank back at us.
 
 CHARACTER FACTS:
 {persona_block(persona)}
@@ -229,7 +232,7 @@ def brief_block(request: StoryRequest | None, *, for_output: bool = False) -> st
     filled = [(label, value.strip()) for label, value in roles
               if value and value.strip()]
     if filled or extra:
-        lines.append("=== STORY REQUEST (the human's ask to you, the BUILDER — resolve it into the output JSON) ==="
+        lines.append("=== STORY REQUEST (the human's ask to you, the BUILDER — resolve it below) ==="
                      if for_output else
                      "=== STORY REQUEST (background from the human — shape your answer around this) ===")
         lines += [f"{label}: {value}" for label, value in filled]
@@ -238,7 +241,7 @@ def brief_block(request: StoryRequest | None, *, for_output: bool = False) -> st
     if request.glossary_request and request.glossary_request.strip():
         if for_output:
             lines.append("=== GLOSSARY REQUEST (free text from the human — AUTHOR the glossary list from this) ===")
-            lines.append("Turn every needed term in that ask into {term, definition} entries in the output request.worldbuilding list.")
+            lines.append("Turn every needed term in that ask into a WORLD TERM / DEFINITION block in your reply.")
         else:
             lines.append("=== WORLDBUILDING TOPICS (background — the human wants these covered by the story) ===")
         lines.append(request.glossary_request.strip())
@@ -246,7 +249,7 @@ def brief_block(request: StoryRequest | None, *, for_output: bool = False) -> st
     terms = [t for t in (request.worldbuilding or []) if t.term and t.term.strip()]
     if terms:
         if for_output:
-            lines.append("=== GLOSSARY REQUESTS (terms you must DEFINE in the output JSON) ===")
+            lines.append("=== GLOSSARY REQUESTS (terms you must DEFINE in your reply) ===")
             lines += [f"- {t.term}: {t.definition.strip()}" if t.definition and t.definition.strip()
                       else f"- {t.term}: (define this term for this world)" for t in terms]
         else:

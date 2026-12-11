@@ -102,18 +102,21 @@ def _delete_story(name: str) -> dict:
 
 
 def _prepare_build(payload: dict):
-    """Validate a build payload (original's rules): character text plus a
-    story request — player role, character role, relationship, campaign
-    brief — and either a glossary request or pre-supplied worldbuilding."""
+    """Validate a build payload: character text is the ONLY required input.
+
+    Everything else — player/character roles, relationship, brief,
+    glossary, premise — is AI-generated downstream (resolve step), or
+    optionally hinted at via request.brief / legacy request fields."""
     text = (payload.get("character_text") or "").strip()
     if not text:
         raise ValueError("character_text is required — paste the character text")
     raw_req = payload.get("request") or {}
+    brief = (raw_req.get("brief") or "").strip()
     request = StoryRequest(
         player_role=(raw_req.get("player_role") or "").strip(),
         character_role=(raw_req.get("character_role") or "").strip(),
         relationship=(raw_req.get("relationship") or "").strip(),
-        campaign_request=(raw_req.get("campaign_request") or raw_req.get("premise") or "").strip(),
+        campaign_request=(raw_req.get("campaign_request") or raw_req.get("premise") or brief or "").strip(),
         glossary_request=(raw_req.get("glossary_request") or "").strip(),
         worldbuilding=[
             WorldTerm(term=w.get("term") or "",
@@ -124,28 +127,13 @@ def _prepare_build(payload: dict):
         premise=(raw_req.get("premise") or "").strip(),
         ending_hint=(raw_req.get("ending_hint") or "").strip(),
     )
-    # shorthand fields fold into the brief (back-compat with the v1 builder form)
+    # shorthand/legacy fields fold into the brief as hints (never required)
     if request.premise and request.premise != request.campaign_request:
         request.campaign_request = (request.campaign_request + " " + request.premise).strip() \
             if request.campaign_request else request.premise
     if request.ending_hint and "Ending:" not in request.campaign_request:
         request.campaign_request = (request.campaign_request +
                                     f" Ending: {request.ending_hint}").strip()
-
-    missing = []
-    if not request.player_role.strip():
-        missing.append("player's role")
-    if not request.character_role.strip():
-        missing.append("character's role")
-    if not request.relationship.strip():
-        missing.append("relationship (player <-> character)")
-    if not request.campaign_request.strip():
-        missing.append("campaign brief / goal")
-    terms = [w for w in (request.worldbuilding or []) if w.term.strip()]
-    if not terms and not request.glossary_request.strip():
-        missing.append("a glossary request (free text: what the builder should define)")
-    if missing:
-        raise ValueError("required before building: " + ", ".join(missing))
 
     title = (payload.get("title") or "").strip()
     file_name = (payload.get("file") or "").strip() or None

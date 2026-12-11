@@ -75,25 +75,12 @@
         <label style="flex:1;">Title (optional) <input type="text" id="buildTitle" placeholder="Leave blank and the AI names it"></label>
         <label style="flex:1; max-width:180px;">Turns (length) <input type="number" id="buildTurns" value="30" min="3" max="365"></label>
       </div>
-      <div class="row">
-        <label style="flex:1;">Player's role (required) <input type="text" id="buildPlayerRole" placeholder="e.g. a guest who has come to stay for the season"></label>
-        <label style="flex:1;">Character's role (required) <input type="text" id="buildCharacterRole" placeholder="e.g. the disgraced heir running the family inn"></label>
-      </div>
-      <label>Relationship — player ↔ character (required)
-        <input type="text" id="buildRelationship" placeholder="e.g. strangers thrown together; the player can only witness and nudge">
-      </label>
-      <label>Story brief / goal (required) — genre, tone, what happens, musts &amp; don'ts
-        <textarea id="buildPremise" rows="3" placeholder="e.g. Slice-of-life coastal drama, gentle and wry. She inherits a lighthouse café and must decide in one season whether to sell it. No romance subplot."></textarea>
-      </label>
-      <label>Ending hint (optional)
-        <input type="text" id="buildEnding" placeholder="e.g. She keeps the café but changes what it is">
-      </label>
-      <label>Glossary request (required unless you pre-supply terms) — free text: what should the builder define?
-        <textarea id="buildGlossary" rows="2" placeholder="e.g. the island, its ferry customs, the harbour company, any local slang"></textarea>
+      <label>Brief (optional) — anything you want the AI to honour: genre, tone, musts &amp; don'ts. Leave empty and it invents roles, relationship, glossary and premise itself.
+        <textarea id="buildBrief" rows="2" placeholder="e.g. Slice-of-life coastal drama, gentle and wry. No romance subplot."></textarea>
       </label>
       <div class="row">
         <button id="buildBtn" type="button">Generate the story</button>
-        <span class="hint">Facts → arc → one unique event per turn (per act), glossary authored by the builder. Minutes on a small local model.</span>
+        <span class="hint">Facts → resolve → premise → 3 acts → one unique event per turn. Minutes on a small local model.</span>
       </div>
       <pre id="buildLog" hidden></pre>
     </div>
@@ -402,13 +389,8 @@ $("buildBtn").onclick = async () => {
     total_turns: parseInt($("buildTurns").value || "30", 10),
     character_text: $("buildCharacter").value.trim(),
     request: {
-      player_role: $("buildPlayerRole").value.trim(),
-      character_role: $("buildCharacterRole").value.trim(),
-      relationship: $("buildRelationship").value.trim(),
-      campaign_request: $("buildPremise").value.trim(),
-      premise: $("buildPremise").value.trim(),
-      ending_hint: $("buildEnding").value.trim(),
-      glossary_request: $("buildGlossary").value.trim(),
+      brief: $("buildBrief").value.trim(),
+      campaign_request: $("buildBrief").value.trim(),
     },
   };
   try {

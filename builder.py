@@ -1,9 +1,13 @@
-"""Story builder CLI — character text + story request -> a story JSON
-with one unique Event per turn, for however many turns you ask for.
+"""Story builder CLI — character text in, story JSON out. That's the input.
 
-    python builder.py character.txt --player-role "..." --character-role "..." \
-        --relationship "..." --premise "..." --glossary-request "..." --turns 12
+    python builder.py character.txt
+    python builder.py character.txt --turns 12 --brief "dry harbour drama, no romance"
     python builder.py --template template.json          (see template.example.json)
+
+Less to fiddle: roles, relationship, glossary, premise, acts and events
+are ALL AI-generated downstream (generator.generate_story). The only
+required human input is the character text. Optional knobs: --turns,
+--title, --brief (one free-text hint line), --output, --model, --quiet.
 
 Output lands in stories/<slug>.json unless --output is given (bare filename
 goes to stories/). Provider defaults mirror serve.py: KoboldCpp at
@@ -31,18 +35,15 @@ def _slug(text: str) -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Build a linear story JSON (one Event per turn)")
+    ap = argparse.ArgumentParser(
+        description="Build a linear story: character text in, story JSON out (premise/roles/glossary all AI-generated)")
     ap.add_argument("character_file", nargs="?", help="text file with the character card/text")
     ap.add_argument("--template", default=None, help="JSON template (see template.example.json)")
-    ap.add_argument("--title", default="")
-    ap.add_argument("--player-role", default="")
-    ap.add_argument("--character-role", default="")
-    ap.add_argument("--relationship", default="")
-    ap.add_argument("--premise", default="", help="story brief (folds into campaign_request)")
-    ap.add_argument("--campaign-request", default="")
-    ap.add_argument("--ending-hint", default="")
-    ap.add_argument("--glossary-request", default="")
-    ap.add_argument("--turns", type=int, default=None, help=f"story length in turns (default {DEFAULT_TOTAL_TURNS})")
+    ap.add_argument("--title", default="", help="optional title override (AI invents one otherwise)")
+    ap.add_argument("--brief", default="",
+                    help="optional one-line hint: genre/tone/musts (AI invents everything else)")
+    ap.add_argument("--turns", type=int, default=None,
+                    help=f"story length in turns (default {DEFAULT_TOTAL_TURNS})")
     ap.add_argument("--output", default=None, help="output file (bare filename -> stories/)")
     ap.add_argument("--model", default=None)
     ap.add_argument("--quiet", action="store_true", help="don't echo streamed model text")
@@ -65,20 +66,29 @@ def main(argv=None) -> int:
     else:
         character_text = tpl.get("character_text") or ""
 
+    if not character_text.strip() or character_text.strip().startswith("PASTE"):
+        print("Nothing built — character text is required: pass a character file "
+              "or fill template.character_text", file=sys.stderr)
+        return 2
+
+    # Optional hints only: template request fields (roles/glossary/brief)
+    # are accepted as hints, never required — the resolve step invents
+    # whatever is missing from the character facts + brief.
     raw_req = tpl.get("request") or {}
+    brief = args.brief or tpl.get("brief") or ""
     request = StoryRequest(
-        player_role=args.player_role or raw_req.get("player_role") or "",
-        character_role=args.character_role or raw_req.get("character_role") or "",
-        relationship=args.relationship or raw_req.get("relationship") or "",
-        campaign_request=args.campaign_request or raw_req.get("campaign_request") or "",
-        glossary_request=args.glossary_request or raw_req.get("glossary_request") or "",
+        player_role=raw_req.get("player_role") or "",
+        character_role=raw_req.get("character_role") or "",
+        relationship=raw_req.get("relationship") or "",
+        campaign_request=raw_req.get("campaign_request") or raw_req.get("premise") or brief or "",
+        glossary_request=raw_req.get("glossary_request") or "",
         worldbuilding=[
             WorldTerm(term=w.get("term") or "", definition=w.get("definition") or w.get("desc") or "")
             for w in (raw_req.get("worldbuilding") or [])
             if isinstance(w, dict)
         ] or None,
-        premise=args.premise or raw_req.get("premise") or "",
-        ending_hint=args.ending_hint or raw_req.get("ending_hint") or "",
+        premise=raw_req.get("premise") or "",
+        ending_hint=raw_req.get("ending_hint") or "",
     )
     if request.premise and request.premise != request.campaign_request:
         request.campaign_request = (request.campaign_request + " " + request.premise).strip() \
@@ -88,26 +98,6 @@ def main(argv=None) -> int:
                                     f" Ending: {request.ending_hint}").strip()
     title = args.title or tpl.get("title") or ""
     total_turns = args.turns or tpl.get("total_turns") or DEFAULT_TOTAL_TURNS
-
-    missing = []
-    if not character_text.strip() or character_text.strip().startswith("PASTE"):
-        missing.append("character text — pass a character file or fill template.character_text")
-    if not request.player_role.strip():
-        missing.append("request.player_role (--player-role)")
-    if not request.character_role.strip():
-        missing.append("request.character_role (--character-role)")
-    if not request.relationship.strip():
-        missing.append("request.relationship (--relationship)")
-    if not request.campaign_request.strip():
-        missing.append("request.campaign_request (--premise / --campaign-request)")
-    terms = [w for w in (request.worldbuilding or []) if w.term.strip()]
-    if not terms and not request.glossary_request.strip():
-        missing.append("request.glossary_request — free text: what the builder should define (--glossary-request)")
-    if missing:
-        print("Nothing built — fill these in first:", file=sys.stderr)
-        for m in missing:
-            print(f"  - {m}", file=sys.stderr)
-        return 2
 
     provider = tpl.get("provider") or {}
     llm = OpenAICompatibleLLM(

@@ -1,13 +1,14 @@
 {
   "title": "",
-  "total_turns": 30,
+  "total_turns": 12,
   "character_text": "PASTE the character card text here, or pass a character file to builder.py instead.",
+  "brief": "Optional one-line hint: genre, tone, musts/don'ts. Leave empty and the AI invents everything (roles, relationship, glossary, premise).",
   "request": {
-    "player_role": "Who is the reader/player in this story? (required)",
-    "character_role": "Who is the character in this story — their arc function? (required)",
-    "relationship": "Player <-> character relationship. (required)",
-    "campaign_request": "The story brief: genre, tone, goal, ending hint, musts/don'ts. (required)",
-    "glossary_request": "Free text: what terms/imagery should the builder define in the worldbuilding glossary? (required unless worldbuilding terms are pre-supplied below)",
+    "player_role": "",
+    "character_role": "",
+    "relationship": "",
+    "campaign_request": "",
+    "glossary_request": "",
     "worldbuilding": []
   },
   "provider": {
