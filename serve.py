@@ -20,9 +20,8 @@ from urllib.parse import parse_qs, urlparse
 
 from generator import GenerationError, clean_narration, generate_story
 from llm import OpenAICompatibleLLM, load_api_key
-from models import StoryRequest, WorldTerm, story_from_dict
+from models import DEFAULT_TOTAL_TURNS, MAX_TURNS, MIN_TURNS, StoryRequest, WorldTerm, story_from_dict
 from prompts import narration_prompt
-from schedule import DEFAULT_TOTAL_TURNS, MAX_TURNS, MIN_TURNS
 
 ROOT = Path(__file__).resolve().parent
 INDEX = ROOT / "index.html"

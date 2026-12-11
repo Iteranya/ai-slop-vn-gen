@@ -1,19 +1,14 @@
-"""Parse each pipeline step's simple format back into dataclasses.
+"""Parsers for the cumulative chain's simple formats.
 
-Ported from ai-roguelite's parser.py with Stat/Gate/Random removed:
-steps 1-2 speak labeled lines / numbered lists (easy for small models);
-step 4 speaks JSON, rebuilt with models.from_dict. Slot fields (id,
-turn, act, purpose) are enforced here, so the calendar decided by
-schedule.py survives whatever the LLM wrote. The resolved-request
-merge (builder output wins field-by-field, human ask is fallback) is
-the original's, unchanged.
+Steps speak labeled lines and pipe lines (easy for tiny models); there is
+no JSON anywhere in generation. Code stamps turn order/ids on the parsed
+event lines and fills any missing turn from the act summary, so coverage
+is exact no matter what the model returned.
 """
 
-import json
 import re
 
-from models import Event, Persona, StoryRequest, from_dict
-from schedule import ScheduleSlot
+from models import Event, Persona, StoryRequest, WorldTerm
 
 
 def _labeled(text: str) -> dict[str, str]:
@@ -54,99 +49,132 @@ def extract_persona(result: str) -> Persona:
     )
 
 
-def extract_list(result: str) -> list[str]:
-    items = []
+def extract_premise(result: str) -> dict[str, str]:
+    f = _labeled(result)
+    return {"title": f.get("title", ""), "premise": f.get("premise", "")}
+
+
+def extract_act_summaries(result: str) -> list[str]:
+    """'ACT 1:' blocks -> [act1, act2, act3] (only the acts actually present)."""
+    acts: dict[int, list[str]] = {}
+    current = None
     for raw in (result or "").splitlines():
         line = raw.strip()
-        line = re.sub(r"^\d+\s*[.)\]:-]\s*", "", line)
-        line = line.lstrip("-*•").strip()
-        if line:
-            items.append(line)
-    return items
+        m = re.match(r"act\s*(\d+)\s*:?\s*(.*)$", line, re.I)
+        if m:
+            current = int(m.group(1))
+            acts[current] = []
+            if m.group(2).strip():
+                acts[current].append(m.group(2).strip())
+            continue
+        if current is not None and line:
+            acts[current].append(line.lstrip("-*•").strip())
+    return [" ".join(acts[n]).strip() for n in sorted(acts) if " ".join(acts[n]).strip()]
 
 
-def extract_json(text: str) -> dict:
-    """Pull the first JSON object out of an LLM response."""
-    text = (text or "").strip()
-    if text.startswith("```"):
-        lines = text.splitlines()[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines)
-    start, end = text.index("{"), text.rindex("}") + 1
-    return json.loads(text[start:end])
+def parse_resolved_request(result: str, request: StoryRequest | None) -> StoryRequest | None:
+    """Resolve-step reply (labeled lines + WORLD TERM blocks) merged over
+    the human request: builder output wins field-by-field, human ask is
+    the fallback, authored glossary wins over pre-supplied terms."""
+    f = _labeled(result)
+    terms: list[WorldTerm] = []
+    current: dict[str, str] = {}
+    for raw in (result or "").splitlines():
+        line = raw.strip()
+        m = re.match(r"(world term|term|definition)\s*:\s*(.*)$", line, re.I)
+        if not m:
+            continue
+        key, value = m.group(1).lower(), m.group(2).strip()
+        if key in ("world term", "term"):
+            if current.get("term"):
+                terms.append(WorldTerm(term=current["term"], definition=current.get("definition", "")))
+            current = {"term": value}
+        elif current is not None:
+            current["definition"] = value
+    if current.get("term"):
+        terms.append(WorldTerm(term=current["term"], definition=current.get("definition", "")))
 
-
-def _fallback_story(ev: Event, slot: ScheduleSlot, persona: Persona) -> list[str]:
-    """Last-resort beats when the model omits story. Thin, but the
-    narrator always has concrete material to work with."""
-    who = persona.name or "The character"
-    return [
-        ev.desc or f"{ev.name} unfolds.",
-        f"Turn purpose: {slot.purpose}. {who} faces this moment head-on.",
-    ]
-
-
-def extract_events(result: str, slots: list[ScheduleSlot],
-                   persona: Persona) -> tuple[list[Event], dict]:
-    """Events-batch JSON -> ([Event], raw_data).
-
-    One Event per slot, in slot order; id/turn/act/purpose are pinned
-    from the slot. The raw data dict is returned too so the generator
-    can harvest name/desc and the resolved request from the first batch.
-    Matching is by slot id first, then by order (drifted ids don't lose
-    content). Every event ships with non-empty story beats.
-    """
-    data = extract_json(result)
-    raw = [from_dict(Event, e) for e in (data.get("events") or []) if isinstance(e, dict)]
-    by_id = {e.id: e for e in raw if e.id}
-
-    assigned: dict[int, Event] = {}
-    used: set[int] = set()
-    for i, slot in enumerate(slots):
-        ev = by_id.get(slot.slot_id)
-        if ev is not None and id(ev) not in used:
-            assigned[i] = ev
-            used.add(id(ev))
-    for i in range(len(slots)):
-        if i not in assigned:
-            for ev in raw:
-                if id(ev) not in used:
-                    assigned[i] = ev
-                    used.add(id(ev))
-                    break
-
-    events = []
-    for i, slot in enumerate(slots):
-        ev = assigned.get(i) or Event(id=slot.slot_id, name=slot.slot_id)
-        ev.id = slot.slot_id
-        ev.turn = slot.turn
-        ev.act = slot.act
-        ev.purpose = slot.purpose
-        if not ev.mood:
-            ev.mood = slot.mood_hint
-        if not (ev.story and any((b or "").strip() for b in ev.story)):
-            ev.story = _fallback_story(ev, slot, persona)
-        if not ev.fallback:
-            ev.fallback = "\n\n".join(ev.story)
-        if not ev.name:
-            ev.name = slot.slot_id
-        events.append(ev)
-    return events, data
-
-
-def resolve_request(data: dict | None, request: StoryRequest | None) -> StoryRequest | None:
-    """The builder AI resolves the human's REQUESTS into story data:
-    its output request wins field by field, human ask is the fallback."""
-    resolved = from_dict(StoryRequest, data or {})
+    resolved = StoryRequest(
+        player_role=f.get("player role", ""),
+        character_role=f.get("character role", ""),
+        relationship=f.get("relationship", ""),
+        campaign_request=f.get("campaign request", ""),
+        glossary_request=f.get("glossary request", ""),
+        worldbuilding=terms or None,
+    )
     if request is not None:
-        for f in ("player_role", "character_role", "relationship",
-                  "campaign_request", "glossary_request", "premise", "ending_hint"):
-            if not getattr(resolved, f):
-                setattr(resolved, f, getattr(request, f))
+        for fld in ("player_role", "character_role", "relationship",
+                    "campaign_request", "glossary_request"):
+            if not getattr(resolved, fld):
+                setattr(resolved, fld, getattr(request, fld))
         if not resolved.worldbuilding:
             resolved.worldbuilding = request.worldbuilding
+        resolved.premise = request.premise
+        resolved.ending_hint = request.ending_hint
     if not (resolved.player_role or resolved.character_role or resolved.relationship
             or resolved.campaign_request or resolved.worldbuilding):
         return request
     return resolved
+
+
+_TURN_LINE = re.compile(r"^\s*(?:turn\s*)?(\d+)\s*(?:[|:.\-—–]\s*)(.+)$", re.I)
+
+
+def _event_from_parts(turn: int, act: int, act_summary: str, parts: list[str]) -> Event:
+    name = parts[0].strip() if parts else ""
+    location = parts[1].strip() if len(parts) > 1 else ""
+    mood = parts[2].strip() if len(parts) > 2 else ""
+    desc = " | ".join(p.strip() for p in parts[3:]) if len(parts) > 3 else ""
+    if not desc and name:
+        desc = name
+    if not name:
+        name = f"Turn {turn}"
+    return Event(
+        id=f"event_{turn:02d}", name=name, desc=desc,
+        story=[desc] if desc else [act_summary],
+        turn=turn, purpose=f"Act {act}", act=act,
+        location=location, mood=mood,
+        fallback=desc or act_summary,
+    )
+
+
+def parse_event_list(result: str, expected_turns: list[int], act: int,
+                     act_summary: str) -> tuple[list[Event], list[int]]:
+    """One act's event-list reply -> ([Event] for every expected turn, missing).
+
+    Lines look like: 'Turn 4 | Name | Place | mood | what happens'.
+    Turn numbers are matched by label when present, else by order.
+    Missing turns get a fallback event built from the act summary —
+    the generator retries once before accepting fallbacks.
+    """
+    by_turn: dict[int, list[str]] = {}
+    unlabelled: list[list[str]] = []
+    for line in (result or "").splitlines():
+        m = _TURN_LINE.match(line.strip())
+        if not m:
+            continue
+        turn = int(m.group(1))
+        parts = [p.strip() for p in m.group(2).split("|")]
+        if turn in expected_turns and turn not in by_turn:
+            by_turn[turn] = parts
+        else:
+            unlabelled.append(parts)
+
+    events: list[Event] = []
+    missing: list[int] = []
+    fill = iter(unlabelled)
+    for turn in expected_turns:
+        parts = by_turn.get(turn)
+        if parts is None:
+            parts = next(fill, None)
+        if parts:
+            events.append(_event_from_parts(turn, act, act_summary, parts))
+        else:
+            missing.append(turn)
+            events.append(Event(
+                id=f"event_{turn:02d}", name=f"Turn {turn}",
+                desc=act_summary, story=[act_summary] if act_summary else [f"Turn {turn}."],
+                turn=turn, purpose=f"Act {act}", act=act, mood="",
+                fallback=act_summary,
+            ))
+    return events, missing

@@ -21,8 +21,7 @@ from pathlib import Path
 
 from generator import GenerationError, generate_story
 from llm import OpenAICompatibleLLM, load_api_key
-from models import StoryRequest, WorldTerm
-from schedule import DEFAULT_TOTAL_TURNS
+from models import DEFAULT_TOTAL_TURNS, StoryRequest, WorldTerm
 
 ROOT = Path(__file__).resolve().parent
 

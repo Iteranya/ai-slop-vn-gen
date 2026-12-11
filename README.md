@@ -9,23 +9,23 @@ engineering is the original's, ported faithfully:
 1. **Character facts** — labeled-lines extraction from card text into a
    `Persona` (appearance, speech style, traits, goal, flaw, base prompt,
    short desc).
-2. **Character arc** — a numbered list of what happens across the story's
-   turns, shaped by your story request (player role, character role,
-   relationship, campaign brief).
-3. **Worldbuilding** — your free-text glossary request is background in
-   steps 1–2, then becomes authoring instructions in the events step:
-   the builder AI resolves your brief into final story data, including
-   **authored `{term, definition}` glossary entries** that the runtime
-   narrator then uses with their defined meanings.
-4. **Events** — the deterministic schedule gives every turn exactly one
-   slot, and the AI fills it with a **unique event** (own name, place,
-   situation, outcome) — no random pool, no special/peculiar turns,
-   no gates, no stats, nothing to fail.
+2. **Resolve the request** — a dedicated small step where the builder AI
+   resolves your brief (player role, character role, relationship,
+   campaign brief) and **authors the worldbuilding glossary**
+   (`{term, definition}` entries) that the narrator later uses verbatim.
+   Steps 1–2 compile into one base block quoted into every later prompt.
+3. **Premise, then three act summaries** — one small call each.
+4. **Event lists per act, context accumulating** — Act 1's prompt sees
+   base + premise + Act 1 summary; Act 2's adds Act 2; Act 3's sees all
+   three acts. Every turn gets exactly one **unique event** (own name,
+   place, situation, outcome) — no random pool, no special/peculiar
+   turns, no gates, no stats, nothing to fail. No schedule: code only
+   splits `total_turns` into the three act ranges and stamps order.
 
-**Length is a parameter.** Ask for 7 turns, 30 turns, or 60 — the act
-shape (opening → settle → rise → midpoint turn → escalation → climax →
-epilogue) scales with `total_turns`, which flows through the schedule,
-prompts, generator, server, CLI (`--turns`), and the browser form.
+**Length is a parameter.** Ask for 7 turns, 30 turns, or 60 — the three
+act summaries shape the arc and `total_turns` (split into three act
+ranges in code) flows through the generator, server, CLI (`--turns`),
+and the browser form.
 
 Then you read it as a linear visual novel: each turn's prose is written
 **live by the LLM** from that turn's pre-written beats (continuity from
@@ -87,10 +87,9 @@ serve.py           browser server: VN page, /narrate-stream (SSE), /build-story-
 index.html         the visual novel (single file, no build step)
 builder.py         CLI story builder (--turns sets the length)
 play_terminal.py   terminal reader (stored beats, or --llm for live narration)
-generator.py       facts -> arc -> schedule -> events (+ resolved request); GenerationError with snippets
-prompts.py         ported builder prompts (facts/arc/events) + live narration prompt, brief_block machinery
-parser.py          persona/arc extraction, events-JSON enforcement, resolved-request merge
-schedule.py        deterministic calendar: one Event slot per turn, any total_turns
+generator.py       cumulative chain: facts -> resolve -> premise -> 3 acts -> event lists; GenerationError with snippets
+prompts.py         chain prompts (facts/resolve/premise/acts/events) + live narration prompt
+parser.py          persona/premise/acts extraction, resolved-request merge, event-list enforcement
 models.py          Persona / Event / WorldTerm / StoryRequest / Story (ai-roguelite's, minus Stat)
 llm.py             stdlib OpenAI-compatible client (streaming, reasoning deltas)
 stories/           story JSON files (sample_first_month.json is tracked — it just runs)

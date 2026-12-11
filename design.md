@@ -21,14 +21,15 @@ Remake of `ai-roguelite` with the RPG stripped out — but ONLY the RPG.
     output JSON. Parser merges resolved-wins / human-fallback.
     The runtime narrator reads the resolved glossary, never the ask.
 - **Length is a parameter, not 30.** `total_turns` flows through
-  schedule → prompts → generator → serve → builder CLI (`--turns`) →
+  prompts → generator → serve → builder CLI (`--turns`) →
   browser form. Default 30 (`DEFAULT_TOTAL_TURNS`), bounds 3..365.
   Act shape (opening/settle/rise/midpoint/climax/epilogue purposes)
   scales by relative position. The tracked sample happens to be a
   30-turn story; the code assumes no length anywhere (labels read
   `len(events)`/`total_turns`).
-- The AI generates the **entire story upfront** (facts → arc → schedule
-  → one event per turn, JSON per act). Prose is written **live per
+- The AI generates the **entire story upfront** (facts → resolved
+  worldbuilding → premise → three act summaries → one unique event per
+  turn, generated act-by-act with accumulating context). Prose is written **live per
   turn** at read time; the event's beats are the contract; narration
   off/failed → stored beats shown.
 - Reader interaction: advance the turn, optional one-line direction

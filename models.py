@@ -10,6 +10,11 @@ A Story is the VN container: persona + request + one Event per turn.
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import Union, get_args, get_origin, get_type_hints
 
+# Story length bounds — a parameter everywhere, never assumed.
+DEFAULT_TOTAL_TURNS = 30
+MIN_TURNS = 3
+MAX_TURNS = 365
+
 
 @dataclass
 class Persona:
@@ -72,7 +77,7 @@ class Story:
     persona: Persona | None = None
     events: list[Event] | None = None
     request: StoryRequest | None = None
-    total_turns: int = 30
+    total_turns: int = DEFAULT_TOTAL_TURNS
 
 
 def from_dict(cls, data):

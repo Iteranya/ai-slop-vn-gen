@@ -1,30 +1,33 @@
-"""Prompt templates — ported from ai-roguelite's builder_prompts.py,
-with Stat removed and Event redefined as one-unique-event-per-turn.
+"""Prompt templates — cumulative-context chain, built for tiny models.
 
-TWEAK ZONE: edit the templates below freely.
+TWEAK ZONE: edit freely.
 
-Designed for small models (4B-ish): every step asks for ONE small thing
-in a simple format. The schedule (turns, acts, purposes) is decided
-deterministically in schedule.py — the AI only fills slots.
+The chain (one small job per call, context ACCUMULATES verbatim):
 
-Pipeline:
-  Step 1 — character_prompt():       raw text  -> labeled lines (Persona)
-  Step 2 — character_arc_prompt():   facts     -> numbered arc list
-  Step 3 — design_schedule():        length    -> fixed slots (no LLM)
-  Step 4 — scheduled_events_prompt(): slots    -> events JSON (+ resolved
-                                     request/worldbuilding) per act
+    [Character + Worldbuilding + Goal block]
+        -> premise
+    [base] + [premise]
+        -> Act 1 / Act 2 / Act 3 summaries
+    [base] + [premise] + [Act 1]
+        -> Act 1 event list
+    [base] + [premise] + [Act 1] + [Act 2]
+        -> Act 2 event list
+    [base] + [premise] + [Act 1] + [Act 2] + [Act 3]
+        -> Act 3 event list
 
-The worldbuilding mechanism is the original's, unchanged in spirit:
-brief_block(for_output=False) is background-only context in early steps;
-brief_block(for_output=True) in the events step carries the authoring
-instructions, and the builder AI resolves the human's requests into the
-output `request` object — authored glossary definitions included. The
-narrator later reads only that resolved request, never the human's ask.
+No schedule, no segmentation: code only assigns each act its turn range
+and stamps turn order on the returned lines. The base block (persona
+facts + resolved request/worldbuilding) is compiled once and quoted
+verbatim into every later prompt, so a small model never has to
+re-derive or remember anything across calls.
 """
 
-from models import Event, Persona, Story, StoryRequest
-from schedule import DEFAULT_TOTAL_TURNS, ScheduleSlot, schedule_to_lines
+from models import DEFAULT_TOTAL_TURNS, Event, Persona, Story, StoryRequest
 
+
+# ---------------------------------------------------------------------------
+# Step 1 — character facts (ported from ai-roguelite, labeled lines)
+# ---------------------------------------------------------------------------
 
 CHARACTER_TEMPLATE = """\
 Extract character facts from the text below. The text may be a character
@@ -57,120 +60,112 @@ def character_prompt(character_text: str) -> str:
     return CHARACTER_TEMPLATE.replace("$CHARACTER_TEXT$", character_text)
 
 
-ARC_TEMPLATE = """\
-Here are facts about a character:
+# ---------------------------------------------------------------------------
+# Step 2 — resolve the human request into story data (dedicated small step)
+# ---------------------------------------------------------------------------
 
-$CHARACTER_FACTS$
-$BRIEF$
-Write this character's story arc for a $TOTAL_TURNS$-turn story.
-Reply with ONLY a numbered list, 8-12 lines, in story order.
-Format each line as: 1. (turns X-Y) what happens
+def resolve_request_prompt(persona: Persona, request: StoryRequest) -> str:
+    return f"""Resolve the human story request below into final story data.
 
-The arc should: start with their ordinary life, pursue their goal,
-hit setbacks caused by their flaw, raise the stakes halfway, and end
-with the hardest challenge on the final turn. Then resolve it.
+Reply with ONLY these labeled lines and blocks, in this order:
+PLAYER ROLE: <the player's role, resolved in one line>
+CHARACTER ROLE: <the character's role, resolved in one line>
+RELATIONSHIP: <the final player-character relationship, one line>
+CAMPAIGN REQUEST: <the story brief, resolved in 1-2 lines>
+WORLD TERM: <one term that needs defining>
+DEFINITION: <its definition in this world, one line>
+(repeat WORLD TERM / DEFINITION blocks for every term the glossary request covers)
 
-If a STORY REQUEST is given above, the arc must serve it: the
-goal is the story goal, and the roles/relationship hold
-throughout. Use worldbuilding glossary terms with their defined
-meanings."""
+Rules: author definitions yourself — every term in the glossary request
+must come back defined. Use the character's goal and flaw where relevant.
 
-
-def character_arc_prompt(persona: Persona, total_turns: int = DEFAULT_TOTAL_TURNS,
-                         request: StoryRequest | None = None) -> str:
-    return (
-        ARC_TEMPLATE
-        .replace("$TOTAL_TURNS$", str(total_turns))
-        .replace("$CHARACTER_FACTS$", persona_block(persona))
-        .replace("$BRIEF$", brief_block(request))
-    )
-
-
-SCHEDULED_TEMPLATE = """\
-Fill in the events below. There is exactly ONE event per turn — every
-turn in the list gets its own unique event. The turns and slot ids are
-already decided — keep them EXACTLY as written, and use each slot's id
-exactly as given. Only invent names, descriptions, story beats,
-locations, and moods.
-
-Output JSON only. No markdown fences, no commentary.
-
-Output shape:
-{
-  "name": "story title",
-  "desc": "premise in 2-3 sentences",
-  "request": {
-    "player_role": "resolved player role",
-    "character_role": "resolved character role",
-    "relationship": "final relationship statement the narrator will read",
-    "campaign_request": "the brief, resolved",
-    "worldbuilding": [{"term": "a term from the glossary request", "definition": "the definition you author for it"}]
-  },
-  "events": [
-    {
-      "id": "event_01",
-      "name": "event name",
-      "desc": "one-line summary of what happens this turn",
-      "story": ["beat one", "beat two"],
-      "turn": 1,
-      "location": "where it happens",
-      "mood": "mood label"
-    }
-  ]
-}
-
-Filling rules:
-- EVERY turn MUST have exactly one event object, in slot order, using
-  the slot's id and turn exactly. No turn skipped, no turn repeated,
-  no extra events.
-- UNIQUENESS: every event must be clearly DIFFERENT from the others —
-  a different day, place, encounter, object/person, situation, and
-  outcome. Never repeat the same premise or central device twice.
-  Consecutive turns must follow from each other (same continuous
-  story) while still being distinct events.
-- story: 2-3 beats per event, referencing the character's goal and
-  flaw where it fits, and the arc segment for those turns. Never
-  null, never empty, never omitted.
-- Honor the STORY REQUEST and GLOSSARY REQUESTS above when
-  given: roles and relationship as specified; define every requested
-  term; use the defined terms with their authored meanings.
-- The output "request" object is REQUIRED (first batch only is fine
-  if you are only filling part of the story): resolve the human's
-  requests into final story data — authored glossary definitions
-  for every requested term, and the final relationship statement.
-  The narrator reads only this JSON, never the human's ask.
-- There are no stats, checks, gates, or chances in this story. Do
-  not invent any.
-
-=== CHARACTER FACTS ===
-$CHARACTER_FACTS$
-
-=== ARC ===
-$ARC$
-$BRIEF$
-=== EVENT SLOTS (this batch) ===
-$SCHEDULE$"""
-
-
-def scheduled_events_prompt(persona: Persona, arc: list[str],
-                            slots: list[ScheduleSlot],
-                            request: StoryRequest | None = None,
-                            *, with_request: bool = True) -> str:
-    text = (
-        SCHEDULED_TEMPLATE
-        .replace("$CHARACTER_FACTS$", persona_block(persona))
-        .replace("$ARC$", numbered(arc))
-        .replace("$BRIEF$", brief_block(request, for_output=with_request))
-        .replace("$SCHEDULE$", numbered(schedule_to_lines(slots)))
-    )
-    if not with_request:
-        text += "\n\n(This is a later batch: the request object is already resolved —\n" \
-                "still include name/desc/events, and you may omit `request`.)"
-    return text
+CHARACTER FACTS:
+{persona_block(persona)}
+{brief_block(request, for_output=True)}"""
 
 
 # ---------------------------------------------------------------------------
-# Runtime narration — the day's prose, written live from its Event beats.
+# The base block — compiled once, quoted verbatim everywhere downstream
+# ---------------------------------------------------------------------------
+
+def base_block(persona: Persona, resolved: StoryRequest | None) -> str:
+    """Character + worldbuilding + goal — steps 1-3 compiled into one block."""
+    parts = ["=== CHARACTER AND WORLDBUILDING DETAIL ===", persona_block(persona)]
+    brief = brief_block(resolved)
+    if brief:
+        parts.append(brief.rstrip())
+    return "\n".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Step 3 — story premise
+# ---------------------------------------------------------------------------
+
+def premise_prompt(base: str) -> str:
+    return f"""{base}
+
+AI GENERATE STORY PREMISE
+Using only the detail above, invent the premise of one continuous story.
+Reply with ONLY these two labeled lines:
+TITLE: <a short evocative title>
+PREMISE: <2-3 sentences: what happens over the whole story, what is at stake, and how it ends>"""
+
+
+# ---------------------------------------------------------------------------
+# Step 4 — three act summaries
+# ---------------------------------------------------------------------------
+
+def acts_prompt(base: str, premise: str) -> str:
+    return f"""{base}
+
+STORY PREMISE:
+{premise}
+
+AI GENERATE 3 ACT STORY BEAT
+Divide the premise into three acts. Reply with ONLY these labeled blocks:
+ACT 1: <3-5 sentences: ordinary life, setup, the inciting turn>
+ACT 2: <3-5 sentences: pursuit, setbacks caused by the character's flaw, stakes rising to the midpoint and beyond>
+ACT 3: <3-5 sentences: the hardest challenge, climax, and resolution>
+Each act must follow from the previous one and serve the premise's ending."""
+
+
+# ---------------------------------------------------------------------------
+# Steps 5-7 — event list per act, context accumulating up to the current act
+# ---------------------------------------------------------------------------
+
+def events_prompt(base: str, premise: str, act_summaries: list[str],
+                  act: int, first_turn: int, last_turn: int,
+                  correction: str = "") -> str:
+    accumulated = "\n\n".join(
+        f"ACT {i + 1} SUMMARY:\n{summary}"
+        for i, summary in enumerate(act_summaries[:act]))
+    count = last_turn - first_turn + 1
+    fix = f"\n{correction}\n" if correction else ""
+    return f"""{base}
+
+STORY PREMISE:
+{premise}
+
+{accumulated}
+
+AI GENERATE EVENT LIST FOR ACT {act}
+Write the events for TURNS {first_turn}-{last_turn} of this story: exactly {count} events,
+one unique event per turn, in turn order. Each event must be a different
+place, encounter, situation, and outcome — never repeat a device from an
+earlier act. Follow the act summary above; stay consistent with everything before it.
+{fix}Reply with ONLY {count} lines, one per turn, EXACTLY in this format:
+Turn <n> | <event name> | <location> | <mood> | <one sentence: what happens this turn>"""
+
+
+# Back-compat names used by older callers/tests that imported the arc step.
+def character_arc_prompt(persona: Persona, total_turns: int = DEFAULT_TOTAL_TURNS,
+                         request: StoryRequest | None = None) -> str:
+    return premise_prompt(base_block(persona, request))
+
+
+# ---------------------------------------------------------------------------
+# Runtime narration — the turn's prose, written live from its event beats.
+# Static-ish context first (persona + resolved brief), dynamic event last.
 # ---------------------------------------------------------------------------
 
 def narration_prompt(story: Story, event: Event, previous_beats: list[str],
@@ -216,9 +211,8 @@ Beats (must happen, in order):
 # ---------------------------------------------------------------------------
 
 def brief_block(request: StoryRequest | None, *, for_output: bool = False) -> str:
-    """The human's brief as plain text (arc step as background, events step
-    as authoring instructions, narration from the RESOLVED request).
-    Empty when unset, so prompts without a request stay clean."""
+    """The human's brief as plain text. for_output=True adds the authoring
+    instructions (used by the resolve step); otherwise background context."""
     if request is None:
         return ""
     lines: list[str] = []
