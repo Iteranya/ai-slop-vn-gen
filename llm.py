@@ -18,17 +18,57 @@ import urllib.request
 from pathlib import Path
 
 
-def load_api_key(root) -> str:
-    """API key from env or <root>/.env. Never printed, never sent to the browser."""
-    for var in ("OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+def load_api_key(root, prefer_openrouter: bool = False) -> str:
+    """API key from env or <root>/.env. Never printed, never sent to the browser.
+
+    Key order follows the provider: OpenRouter keys (sk-or-...) must not be
+    shadowed by a stray OPENAI_API_KEY meant for another endpoint."""
+    order = ("OPENROUTER_API_KEY", "OPENAI_API_KEY") if prefer_openrouter \
+        else ("OPENAI_API_KEY", "OPENROUTER_API_KEY")
+    for var in order:
         if os.environ.get(var):
             return os.environ[var]
     env_file = Path(root) / ".env"
     if env_file.exists():
-        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
-            for var in ("OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        lines = env_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+        for var in order:
+            for line in lines:
                 if line.startswith(var + "="):
                     return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
+def normalize_base_url(url: str) -> str:
+    """Canonical provider base: strip a pasted /chat/completions suffix and
+    expand OpenRouter shorthand (bare domain or .../api -> .../api/v1)."""
+    u = (url or "").strip().rstrip("/")
+    if u.endswith("/chat/completions"):
+        u = u[: -len("/chat/completions")].rstrip("/")
+    if u == "https://openrouter.ai":
+        return u + "/api/v1"
+    if u == "https://openrouter.ai/api":
+        return u + "/v1"
+    return u
+
+
+def _is_openrouter(base_url: str) -> bool:
+    return "openrouter.ai" in (base_url or "")
+
+
+def _text_from_content(content) -> str:
+    """Message/delta content across provider shapes: str, list of parts, dict."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            if isinstance(part, dict):
+                parts.append(str(part.get("text") or part.get("content") or ""))
+            elif isinstance(part, str):
+                parts.append(part)
+        return "".join(parts)
+    if isinstance(content, dict):
+        return str(content.get("text") or content.get("content") or "")
     return ""
 
 
@@ -48,8 +88,13 @@ def _reasoning_text(delta: dict) -> str:
 class OpenAICompatibleLLM:
     def __init__(self, base_url="", api_key="", model="", temperature=0.7,
                  timeout=None, max_tokens=None):
-        self.base_url = (base_url or os.environ.get("OPENAI_BASE_URL", "")).rstrip("/")
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
+        self.base_url = normalize_base_url(base_url or os.environ.get("OPENAI_BASE_URL", ""))
+        if api_key:
+            self.api_key = api_key
+        else:
+            _order = ("OPENROUTER_API_KEY", "OPENAI_API_KEY") if _is_openrouter(self.base_url) \
+                else ("OPENAI_API_KEY", "OPENROUTER_API_KEY")
+            self.api_key = next((os.environ[v] for v in _order if os.environ.get(v)), "")
         self.model = model or os.environ.get("OPENAI_MODEL", "")
         self.temperature = temperature
         if timeout is None and os.environ.get("OPENAI_TIMEOUT"):
@@ -67,6 +112,8 @@ class OpenAICompatibleLLM:
         }
         if stream:
             payload["stream"] = True
+            if _is_openrouter(self.base_url):
+                payload["stream_options"] = {"include_usage": True}
         if self.max_tokens:
             payload["max_tokens"] = self.max_tokens
         return payload
@@ -75,6 +122,13 @@ class OpenAICompatibleLLM:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        if _is_openrouter(self.base_url):
+            # OpenRouter attribution headers (recommended; some routes
+            # behave differently without them).
+            headers["HTTP-Referer"] = os.environ.get(
+                "OPENROUTER_HTTP_REFERER", "http://localhost:8000")
+            headers["X-Title"] = os.environ.get(
+                "OPENROUTER_TITLE", "AI Slop VN Gen")
         return headers
 
     def complete(self, prompt, on_chunk=None, on_reasoning=None):
@@ -105,7 +159,15 @@ class OpenAICompatibleLLM:
             raise RuntimeError(f"LLM request failed ({e.code}): {body}") from e
         except urllib.error.URLError as e:
             raise RuntimeError(f"LLM request failed: {e.reason}") from e
-        return data["choices"][0]["message"]["content"].strip()
+        try:
+            choices = data.get("choices") or []
+            message = (choices[0].get("message") or {}) if choices else {}
+        except Exception as e:
+            raise RuntimeError(f"LLM request failed: unexpected response shape: {str(data)[:300]}") from e
+        text = _text_from_content(message.get("content"))
+        if not text:
+            text = _reasoning_text(message)  # reasoning-only final messages
+        return text.strip()
 
     def stream_send(self, prompt, on_reasoning=None):
         """Yield reply text chunks as the provider generates them (sync)."""
@@ -128,6 +190,10 @@ class OpenAICompatibleLLM:
                         obj = json.loads(data_str)
                     except (ValueError, TypeError):
                         continue
+                    if obj.get("error"):
+                        err = obj["error"]
+                        msg = err.get("message") if isinstance(err, dict) else str(err)
+                        raise RuntimeError(f"LLM request failed: {msg}")
                     choices = obj.get("choices") or []
                     if not choices:
                         continue
@@ -136,11 +202,11 @@ class OpenAICompatibleLLM:
                         rt = _reasoning_text(delta)
                         if rt:
                             on_reasoning(rt)
-                    content = delta.get("content")
-                    if content is None:
-                        content = (choices[0].get("message") or {}).get("content")
-                    if content:
-                        yield content
+                    text = _text_from_content(delta.get("content"))
+                    if not text:
+                        text = _text_from_content((choices[0].get("message") or {}).get("content"))
+                    if text:
+                        yield text
         except urllib.error.HTTPError as e:
             body = e.read().decode(errors="replace")
             raise RuntimeError(f"LLM request failed ({e.code}): {body}") from e

@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from generator import GenerationError, clean_narration, generate_story
-from llm import OpenAICompatibleLLM, load_api_key
+from llm import OpenAICompatibleLLM, _is_openrouter, load_api_key, normalize_base_url
 from models import BranchConfig, SceneTree, StoryRequest, WorldTerm, from_dict, story_from_dict
 from parser import extract_json_object
 from prompts import fill, narration_prompt
@@ -49,7 +49,7 @@ def _config_dict() -> dict:
 
 def _apply_config(payload: dict) -> dict:
     """api_key: null=keep, ""=clear, any other string=replace."""
-    base_url = (payload.get("base_url") or "").strip().rstrip("/")
+    base_url = normalize_base_url(payload.get("base_url") or "")
     model = (payload.get("model") or "").strip()
     if not base_url.startswith(("http://", "https://")):
         raise ValueError("base_url must start with http:// or https://")
@@ -60,6 +60,13 @@ def _apply_config(payload: dict) -> dict:
         LLM.model = model
         if payload.get("api_key") is not None:
             LLM.api_key = payload["api_key"]
+        elif _is_openrouter(base_url):
+            # Switching to OpenRouter with 'keep key' would otherwise send
+            # the previous provider's key -> guaranteed 401. Prefer the
+            # provider-matching env/.env key when one exists.
+            preferred = load_api_key(ROOT, prefer_openrouter=True)
+            if preferred:
+                LLM.api_key = preferred
         if "timeout" in payload:
             raw = payload.get("timeout")
             try:

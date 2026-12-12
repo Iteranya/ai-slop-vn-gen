@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from generator import BranchConfig, GenerationError, generate_scene_tree, generate_story, get_phase
+from llm import OpenAICompatibleLLM, _text_from_content, normalize_base_url
 from models import story_from_dict
 from parser import parse_cue_sheet
 
@@ -130,6 +131,45 @@ class RoundTripTests(unittest.TestCase):
         data = json.loads((root / "stories" / "sample_first_month.json").read_text(encoding="utf-8"))
         story = story_from_dict(data)
         self.assertEqual(len(story.events), story.total_turns)
+
+
+class OpenRouterCompatTests(unittest.TestCase):
+    def test_normalize_base_url(self):
+        self.assertEqual(normalize_base_url("https://openrouter.ai"), "https://openrouter.ai/api/v1")
+        self.assertEqual(normalize_base_url("https://openrouter.ai/api"), "https://openrouter.ai/api/v1")
+        self.assertEqual(normalize_base_url("https://openrouter.ai/api/v1/"), "https://openrouter.ai/api/v1")
+        self.assertEqual(normalize_base_url("https://openrouter.ai/api/v1/chat/completions"),
+                         "https://openrouter.ai/api/v1")
+        self.assertEqual(normalize_base_url("http://localhost:5001/v1/"), "http://localhost:5001/v1")
+
+    def test_openrouter_headers_and_payload(self):
+        llm = OpenAICompatibleLLM(base_url="https://openrouter.ai", api_key="sk-test", model="z-ai/glm-4.7")
+        self.assertEqual(llm.base_url, "https://openrouter.ai/api/v1")
+        h = llm._headers()
+        self.assertEqual(h["Authorization"], "Bearer sk-test")
+        self.assertIn("X-Title", h)
+        self.assertIn("HTTP-Referer", h)
+        self.assertIn("include_usage", llm._payload("hi", stream=True).get("stream_options", {}))
+        local = OpenAICompatibleLLM(base_url="http://localhost:5001/v1", model="koboldcpp")
+        self.assertNotIn("X-Title", local._headers())
+        self.assertNotIn("stream_options", local._payload("hi", stream=True))
+
+    def test_key_selection_prefers_provider_matching_env(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "arliai-key",
+                                     "OPENROUTER_API_KEY": "sk-or-real"}, clear=False):
+            or_llm = OpenAICompatibleLLM(base_url="https://openrouter.ai/api/v1", model="z-ai/glm-4.7")
+            self.assertEqual(or_llm.api_key, "sk-or-real")
+            local = OpenAICompatibleLLM(base_url="http://localhost:5001/v1", model="koboldcpp")
+            self.assertEqual(local.api_key, "arliai-key")
+
+    def test_text_from_content_shapes(self):
+        self.assertEqual(_text_from_content("abc"), "abc")
+        self.assertEqual(_text_from_content([{"type": "text", "text": "a"},
+                                              {"type": "text", "content": "b"}]), "ab")
+        self.assertEqual(_text_from_content({"text": "x"}), "x")
+        self.assertEqual(_text_from_content(None), "")
 
 
 class ServeTests(unittest.TestCase):
