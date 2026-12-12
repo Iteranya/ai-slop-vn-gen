@@ -361,7 +361,8 @@ def _render_all(payload: dict, emit=None):
     recent: list[str] = []
     for idx, scene in enumerate(leaves):
         prompt, cue = _build_render_prompt(
-            {"tree": payload["tree"], "leaf_index": idx, "recent_prose": recent[-2:]})
+            {"tree": payload["tree"], "leaf_index": idx, "recent_prose": recent[-2:],
+             "direction": str(payload.get("direction") or "")})
         send({"scene_start": True, "leaf_index": idx, "total": len(leaves),
               "scene_id": scene.scene_id})
         text = ""

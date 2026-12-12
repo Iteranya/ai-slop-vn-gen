@@ -490,6 +490,7 @@ $("fullRenderBtn").onclick = async () => {
   panel.hidden = false; panel.open = true; out.innerHTML = "";
   st.classList.remove("error"); st.textContent = "Starting full render…";
   const bodies = {};
+  const fullDirection = $("directionInput").value.trim();
   const pendingBody = {};
   let bodyRaf = 0;
   const flushBodies = () => {
@@ -503,7 +504,7 @@ $("fullRenderBtn").onclick = async () => {
   const scheduleFlush = () => { if (!bodyRaf) bodyRaf = requestAnimationFrame(flushBodies); };
   let doneEv = null;
   try {
-    await streamPost("/render-all-stream", {tree: STORY_RAW, file: currentFile, max_attempts: 3}, (ev) => {
+    await streamPost("/render-all-stream", {tree: STORY_RAW, file: currentFile, max_attempts: 3, direction: fullDirection}, (ev) => {
       if (ev.thinking) { showThinking(ev.thinking); st.textContent = "The model is thinking…"; }
       else if (ev.scene_start) {
         resetThinking();
@@ -532,6 +533,7 @@ $("fullRenderBtn").onclick = async () => {
     st.classList.add("error");
   }
   if (bodyRaf) { cancelAnimationFrame(bodyRaf); flushBodies(); }
+  if (fullDirection) $("directionInput").value = "";
   if (doneEv) {
     if (doneEv.complete) {
       st.textContent = `✅ Full render complete: ${doneEv.rendered_count}/${doneEv.total} scenes — saved to stories/${doneEv.file}`;

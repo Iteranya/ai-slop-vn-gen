@@ -243,20 +243,24 @@ class ServeTests(unittest.TestCase):
 
         class FakeLLM:
             calls = 0
+            prompts = []
             def stream_send(self, prompt, on_reasoning=None):
                 FakeLLM.calls += 1
+                FakeLLM.prompts.append(prompt)
                 if on_reasoning:
                     on_reasoning("thinking…")
                 yield prose
         old = serve.LLM
         serve.LLM = FakeLLM()
         try:
-            results, stopped, err = serve._render_all({"tree": tree})
+            results, stopped, err = serve._render_all({"tree": tree, "direction": "keep it quiet"})
         finally:
             serve.LLM = old
         self.assertIsNone(stopped)
         self.assertEqual(len(results), 12)
         self.assertEqual(FakeLLM.calls, 12)
+        self.assertTrue(all("Reader direction (honour it without breaking the cue sheet): keep it quiet" in p
+                            for p in FakeLLM.prompts))
 
     def test_render_all_stops_at_scene1_after_retries(self):
         import serve
