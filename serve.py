@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 from generator import GenerationError, clean_narration, generate_story
 from llm import OpenAICompatibleLLM, load_api_key
-from models import DEFAULT_TOTAL_TURNS, MAX_TURNS, MIN_TURNS, StoryRequest, WorldTerm, story_from_dict
+from models import BranchConfig, StoryRequest, WorldTerm, story_from_dict
 from prompts import narration_prompt
 
 ROOT = Path(__file__).resolve().parent
@@ -137,13 +137,24 @@ def _prepare_build(payload: dict):
 
     title = (payload.get("title") or "").strip()
     file_name = (payload.get("file") or "").strip() or None
-    try:
-        total_turns = int(payload.get("total_turns") or DEFAULT_TOTAL_TURNS)
-    except (TypeError, ValueError):
-        raise ValueError("total_turns must be an integer")
-    if not (MIN_TURNS <= total_turns <= MAX_TURNS):
-        raise ValueError(f"total_turns must be {MIN_TURNS}..{MAX_TURNS}")
-    return text, request, title, total_turns, file_name
+    branch_raw = payload.get("branches") or {}
+    def _branch_int(key, default):
+        try:
+            return int(payload.get(key, branch_raw.get(key, default)))
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} must be an integer")
+    cfg = BranchConfig(
+        acts=_branch_int("acts", 3),
+        beats_per_act=_branch_int("beats_per_act", 2),
+        events_per_beat=_branch_int("events_per_beat", 2),
+        scenes_per_event=_branch_int("scenes_per_event", 1),
+    )
+    for _name, _val in (("acts", cfg.acts), ("beats_per_act", cfg.beats_per_act),
+                        ("events_per_beat", cfg.events_per_beat),
+                        ("scenes_per_event", cfg.scenes_per_event)):
+        if not (1 <= _val <= 12):
+            raise ValueError(f"{_name} must be 1..12, got {_val}")
+    return text, request, title, cfg, file_name
 
 
 def _finish_build(story, file_name) -> dict:
@@ -229,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _build_stream(self, payload):
         try:
-            text, request, title, total_turns, file_name = _prepare_build(payload)
+            text, request, title, cfg, file_name = _prepare_build(payload)
         except ValueError as e:
             self._json(400, {"error": str(e)})
             return
@@ -245,7 +256,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 with _LLM_LOCK:
                     story = generate_story(
-                        text, LLM, request=request, title=title, total_turns=total_turns,
+                        text, LLM, request=request, title=title, config=cfg,
                         on_step=lambda s: events_q.put({"step": s}),
                         on_chunk=lambda c: events_q.put({"text": c}),
                         on_thinking=lambda t: events_q.put({"thinking": t}))
@@ -312,11 +323,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/build-story-stream":
                 self._build_stream(payload)
             elif self.path == "/build-story":
-                text, request, title, total_turns, file_name = _prepare_build(payload)
+                text, request, title, cfg, file_name = _prepare_build(payload)
                 try:
                     with _LLM_LOCK:
                         story = generate_story(text, LLM, request=request, title=title,
-                                               total_turns=total_turns)
+                                               config=cfg)
                 except GenerationError as e:
                     raise ValueError(f"{e} | provider: {_provider_label()}") from e
                 self._json(200, _finish_build(story, file_name))

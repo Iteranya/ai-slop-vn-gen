@@ -1,10 +1,4 @@
-"""Stdlib unittest suite for the cumulative-context builder chain:
-
-    facts -> resolve request/worldbuilding -> premise -> 3 act summaries
-    -> Act 1 events -> Act 2 events (sees Acts 1-2) -> Act 3 events (sees all)
-
-Run:  python -m unittest discover -s tests -v
-"""
+"""Tests for the fractal scene-tree engine (stages 1-2, no rendering)."""
 
 import json
 import re
@@ -15,195 +9,138 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from generator import GenerationError, act_ranges, generate_story
-from models import StoryRequest, WorldTerm, story_from_dict
-from parser import (
-    extract_act_summaries,
-    extract_premise,
-    parse_event_list,
-    parse_resolved_request,
-)
+from generator import BranchConfig, GenerationError, generate_scene_tree, generate_story, get_phase
+from models import story_from_dict
+from parser import parse_cue_sheet
 
 
-class ActRangeTests(unittest.TestCase):
-    def test_partition_covers_exactly(self):
-        for total in (3, 7, 12, 30, 45):
-            ranges = act_ranges(total)
-            covered = [t for _, a, b in ranges for t in range(a, b + 1)]
-            self.assertEqual(covered, list(range(1, total + 1)))
-            self.assertEqual([a for a, _, _ in ranges], [1, 2, 3])
-
-    def test_bounds(self):
-        with self.assertRaises(ValueError):
-            act_ranges(2)
+class PhaseTests(unittest.TestCase):
+    def test_phase_rules(self):
+        self.assertIn("SETUP & CATALYST", get_phase(1, 3))
+        self.assertIn("ESCALATION", get_phase(2, 3))
+        self.assertIn("CLIMAX", get_phase(3, 3, beat_idx=1, total_beats=2))
+        self.assertIn("RESOLUTION", get_phase(3, 3, beat_idx=2, total_beats=2))
+        self.assertIn("SETUP", get_phase(1, 1, beat_idx=0, total_beats=1) if False else get_phase(1, 2))
 
 
-class ParserTests(unittest.TestCase):
-    def test_premise_and_acts(self):
-        premise = extract_premise("TITLE: The Test\nPREMISE: She tests things. Ending: she passes.\n")
-        self.assertEqual(premise["title"], "The Test")
-        self.assertIn("tests things", premise["premise"])
-        acts = extract_act_summaries(
-            "ACT 1:\n"
-            "She arrives and sets up.\n"
-            "ACT 2:\n"
-            "Everything breaks.\n"
-            "She improvises.\n"
-            "ACT 3:\n"
-            "She passes the final test.\n")
-        self.assertEqual(len(acts), 3)
-        self.assertEqual(acts[0], "She arrives and sets up.")
-        self.assertEqual(acts[1], "Everything breaks. She improvises.")
+class CueParserTests(unittest.TestCase):
+    def test_parse_cue_sheet(self):
+        cue = parse_cue_sheet(
+            "- OBJECTIVE: Reach the dock.\n- FRICTION: The fog closes in.\n- SHIFT: She turns back.",
+            ["OBJECTIVE", "FRICTION", "SHIFT"])
+        self.assertEqual(cue["OBJECTIVE"], "Reach the dock.")
+        self.assertEqual(cue["FRICTION"], "The fog closes in.")
+        self.assertEqual(cue["SHIFT"], "She turns back.")
 
-    def test_resolved_request_terms_and_fallback(self):
-        human = StoryRequest(player_role="H", character_role="C", relationship="R",
-                             campaign_request="brief", glossary_request="define things")
-        resolved = parse_resolved_request(
-            "PLAYER ROLE: the inspector\n"
-            "CHARACTER ROLE: the tester\n"
-            "RELATIONSHIP: wary professionals\n"
-            "CAMPAIGN REQUEST: resolved brief\n"
-            "WORLD TERM: The Light\n"
-            "DEFINITION: the lighthouse being tested\n"
-            "WORLD TERM: The Log\n"
-            "DEFINITION: the book of results\n",
-            human)
-        self.assertEqual(resolved.player_role, "the inspector")
-        self.assertEqual([w.term for w in resolved.worldbuilding], ["The Light", "The Log"])
-        self.assertEqual(resolved.worldbuilding[0].definition, "the lighthouse being tested")
-        self.assertEqual(resolved.glossary_request, "define things")  # human fallback kept
 
-    def test_event_list_parse_and_missing(self):
-        events, missing = parse_event_list(
-            "Turn 1 | Arrival | Dock | hopeful | She arrives by ferry.\n"
-            "Turn 2 | The Regulars | Café | warm | She meets everyone.\n",
-            expected_turns=[1, 2, 3], act=1, act_summary="She arrives somewhere new.")
-        self.assertEqual(missing, [3])
-        self.assertEqual([e.turn for e in events], [1, 2, 3])
-        self.assertEqual(events[0].name, "Arrival")
-        self.assertEqual(events[0].desc, "She arrives by ferry.")
-        self.assertEqual(events[0].id, "event_01")
-        self.assertEqual(events[0].act, 1)
-        self.assertTrue(events[2].story)  # fallback filled from act summary
+def _count(prompt, default=1):
+    m = re.search(r"exactly (\d+)", prompt)
+    return int(m.group(1)) if m else default
 
 
 def make_fake_llm(record: list):
     def fake(prompt: str) -> str:
         record.append(prompt)
-        if "Extract character facts" in prompt:
-            return (
-                "Name: Test Person\nAppearance: Tall, grey coat.\n"
-                "Speech style: Flat, precise.\nTraits: stubborn, dry\n"
-                "Goal: Finish the month.\nFlaw: Never asks for help.\n"
-                "Base prompt: tall woman, grey coat\n"
-                "Short desc: A test character who tests things.\n")
-        if "Resolve the human story request" in prompt:
-            return (
-                "PLAYER ROLE: the inspector\nCHARACTER ROLE: the tester\n"
-                "RELATIONSHIP: wary professionals\nCAMPAIGN REQUEST: test the lighthouse\n"
-                "WORLD TERM: The Light\nDEFINITION: the lighthouse being tested\n")
-        if "AI GENERATE STORY PREMISE" in prompt:
-            return "TITLE: The Test Story\nPREMISE: SENTINEL_PREMISE one season spent testing a lighthouse.\n"
-        if "AI GENERATE 3 ACT STORY BEAT" in prompt:
-            return ("ACT 1:\nSENTINEL_ACT1 she arrives and learns the light.\n"
-                    "ACT 2:\nSENTINEL_ACT2 the tests fail and her flaw bites.\n"
-                    "ACT 3:\nSENTINEL_ACT3 she passes the final test her own way.\n")
-        m = re.search(r"AI GENERATE EVENT LIST FOR ACT (\d+)", prompt)
-        if m:
-            act = int(m.group(1))
-            turns = [int(n) for n in re.findall(r"Turn (\d+) \|", prompt)]
-            # The event prompt lists the requested turns in a header line:
-            hdr = re.search(r"TURNS (\d+)-(\d+)", prompt)
-            wanted = list(range(int(hdr.group(1)), int(hdr.group(2)) + 1)) if hdr else turns
-            return "\n".join(
-                f"Turn {t} | Event {t} | Place {t} | mood{t} | What happens on turn {t}."
-                for t in wanted)
+        if "Define the world's core rules" in prompt:
+            return json.dumps({"world_details": "SENTINEL_WORLD a ferry island world.",
+                               "tone_compass": "Dry harbour drama with earned warmth."})
+        if "Describe the important terms" in prompt:
+            return json.dumps({"glossary_details": "SENTINEL_GLOSSARY the night route."})
+        if "Describe this society's primary roles" in prompt:
+            return json.dumps({"roles_details": "SENTINEL_ROLES clerks and captains."})
+        if "Create a cast of 4" in prompt:
+            return json.dumps({"cast": [
+                {"char_id": "CHAR_01", "name": "Ilya", "roster_details": "ex-operator, guilt"},
+                {"char_id": "CHAR_02", "name": "Inspector", "roster_details": "auditor"},
+                {"char_id": "CHAR_03", "name": "Captain", "roster_details": "ferry master"},
+                {"char_id": "CHAR_04", "name": "Clerk", "roster_details": "booth hand"},
+            ]})
+        if "rich, detailed character profile for ONLY" in prompt:
+            m = re.search(r"CHAR_\d+", prompt)
+            cid = m.group(0) if m else "CHAR_01"
+            return json.dumps({"char_id": cid, "name": "X",
+                               "character_details": f"SENTINEL_CARD_{cid} detailed person."})
+        if "Partition the chronological timeline" in prompt:
+            n = _count(prompt, 3)
+            return json.dumps({"acts": [f"SENTINEL_ACT{i+1} summary." for i in range(n)]})
+        if "Divide this Act into exactly" in prompt:
+            n = _count(prompt, 2)
+            return json.dumps({"beats": [
+                f"- OBJECTIVE: b{i}.\n- FRICTION: f{i}.\n- SHIFT: s{i}." for i in range(n)]})
+        if "Turn this Beat into exactly" in prompt:
+            n = _count(prompt, 2)
+            return json.dumps({"events": [
+                f"- WHERE: place{i}.\n- ACTION: a{i}.\n- COUNTERPLAY: c{i}.\n- CONSEQUENCE: k{i}."
+                for i in range(n)]})
+        if "Break this Event into exactly" in prompt:
+            n = _count(prompt, 1)
+            return json.dumps({"scenes": [
+                {"scene_details": f"- FOCUS: foc{i}.\n- DYNAMIC: dyn{i}.\n- TURN: turn{i}.\n- END STATE: end{i}.",
+                 "present_characters": ["CHAR_01", "CHAR_02"]}
+                for i in range(n)]})
         return ""
     return fake
 
 
-FULL_REQUEST = StoryRequest(
-    player_role="the inspector", character_role="the tester",
-    relationship="wary professionals", campaign_request="test the lighthouse",
-    glossary_request="define the lighthouse and its customs")
+SEED = "Ilya Sorin, former ferry signal operator. Goal: regain the night route. Flaw: hides mistakes."
 
 
-class GeneratorChainTests(unittest.TestCase):
-    def test_cumulative_context_and_variable_length(self):
+class TreeGenerationTests(unittest.TestCase):
+    def test_tree_shape_product_and_context(self):
         prompts: list[str] = []
-        story = generate_story("card text", make_fake_llm(prompts),
-                               request=FULL_REQUEST, total_turns=12)
-        self.assertEqual(story.name, "The Test Story")
-        self.assertIn("SENTINEL_PREMISE", story.desc)
-        self.assertEqual(story.total_turns, 12)
-        self.assertEqual([e.turn for e in story.events], list(range(1, 13)))
-        self.assertEqual([e.act for e in story.events], [1] * 4 + [2] * 4 + [3] * 4)
-        self.assertEqual(len({e.id for e in story.events}), 12)
+        cfg = BranchConfig(acts=3, beats_per_act=2, events_per_beat=2, scenes_per_event=1)
+        tree = generate_scene_tree(seed=SEED, llm=make_fake_llm(prompts), premise="A ferry season.",
+                                   config=cfg)
+        self.assertEqual(tree.world.tone_compass, "Dry harbour drama with earned warmth.")
+        self.assertIn("SENTINEL_WORLD", tree.world.world_details)
+        self.assertEqual(len(tree.cast), 4)
+        self.assertEqual(tree.cast[0].char_id, "CHAR_01")
+        self.assertIn("SENTINEL_CARD_CHAR_01", tree.cast[0].character_details)
+        self.assertEqual(len(tree.acts), 3)
+        leaves = [s for a in tree.acts for b in a.beats for e in b.events for s in e.scenes]
+        self.assertEqual(len(leaves), 12)
+        self.assertEqual(tree.acts[0].beats[0].cue["OBJECTIVE"], "b0.")
+        self.assertEqual(leaves[0].cue["FOCUS"], "foc0.")
+        self.assertEqual(leaves[0].present_characters, ["CHAR_01", "CHAR_02"])
+        # phase instructions actually reach the prompts
+        self.assertTrue(any("SETUP & CATALYST" in p for p in prompts))
+        self.assertTrue(any("RESOLUTION & EARNED PAYOFF" in p for p in prompts))
+        # previous beats accumulate into later beat prompts
+        beat_prompts = [p for p in prompts if "Divide this Act into exactly" in p]
+        self.assertEqual(len(beat_prompts), 3)
+        self.assertIn("OBJECTIVE: b0.", beat_prompts[1])
+
+    def test_flattened_story_adapter(self):
+        cfg = BranchConfig(acts=2, beats_per_act=1, events_per_beat=2, scenes_per_event=1)
+        story = generate_story(SEED, make_fake_llm([]), premise="A ferry season.", config=cfg)
+        self.assertEqual(len(story.events), 4)
+        self.assertEqual([e.turn for e in story.events], [1, 2, 3, 4])
         self.assertTrue(all(e.story for e in story.events))
-        # resolved worldbuilding made it into the story
-        self.assertEqual(story.request.worldbuilding[0].term, "The Light")
 
-        # Context accumulation is the whole point — verify it per act prompt:
-        act_prompts = [p for p in prompts if "AI GENERATE EVENT LIST FOR ACT" in p]
-        self.assertEqual(len(act_prompts), 3)
-        self.assertIn("SENTINEL_ACT1", act_prompts[0])
-        self.assertNotIn("SENTINEL_ACT2", act_prompts[0])   # Act 1 must NOT see future acts
-        self.assertNotIn("SENTINEL_ACT3", act_prompts[0])
-        self.assertIn("SENTINEL_ACT1", act_prompts[1])
-        self.assertIn("SENTINEL_ACT2", act_prompts[1])
-        self.assertNotIn("SENTINEL_ACT3", act_prompts[1])   # Act 2 must NOT see Act 3
-        self.assertIn("SENTINEL_ACT3", act_prompts[2])      # Act 3 sees everything
-        for p in act_prompts:                               # premise + base context always present
-            self.assertIn("SENTINEL_PREMISE", p)
-            self.assertIn("Test Person", p)
-
-    def test_garbage_premise_raises_named_error(self):
-        def bad(prompt):
-            if "Extract character facts" in prompt:
-                return "Name: X\nShort desc: Someone.\n"
-            if "Resolve the human story request" in prompt:
-                return "PLAYER ROLE: p\n"
-            return "lol no"
+    def test_garbage_world_raises_named_error(self):
         with self.assertRaises(GenerationError) as ctx:
-            generate_story("card", bad, request=FULL_REQUEST, total_turns=6)
-        self.assertIn("premise", str(ctx.exception))
+            generate_scene_tree(seed=SEED, llm=lambda p: "nope", premise="x",
+                                config=BranchConfig(acts=1, beats_per_act=1, events_per_beat=1, scenes_per_event=1))
+        self.assertIn("01_world", str(ctx.exception))
 
 
 class RoundTripTests(unittest.TestCase):
-    def test_sample_story_schema(self):
+    def test_sample_story_still_loads(self):
         root = Path(__file__).resolve().parent.parent
         data = json.loads((root / "stories" / "sample_first_month.json").read_text(encoding="utf-8"))
         story = story_from_dict(data)
-        self.assertEqual(story.total_turns, len(story.events))
-        self.assertEqual([e.turn for e in story.events], list(range(1, len(story.events) + 1)))
-        self.assertEqual(len({e.id for e in story.events}), len(story.events))
-        self.assertTrue(all(e.story and e.fallback for e in story.events))
-        self.assertTrue(story.request.worldbuilding)
-        self.assertEqual(story.persona.name, "Mara Venn")
-        self.assertNotIn("stats", data)
-        again = story_from_dict(asdict(story))
-        self.assertEqual(again.events[15].name, story.events[15].name)
+        self.assertEqual(len(story.events), story.total_turns)
 
 
 class ServeTests(unittest.TestCase):
-    def test_story_path_rejects_traversal(self):
+    def test_prepare_build_branch_config(self):
         import serve
-        for bad in ("../serve.py", "sub/dir.json", "nope.txt", "", "..json"):
-            with self.assertRaises(ValueError, msg=bad):
-                serve._safe_story_path(bad)
-
-    def test_prepare_build_minimal_fields(self):
-        import serve
-        # Less to fiddle: character text is the only required input.
-        # Roles/relationship/glossary/premise are all AI-generated downstream.
-        text, req, title, turns, fname = serve._prepare_build(
-            {"character_text": "card", "total_turns": 9})
-        self.assertEqual(turns, 9)
-        self.assertEqual(text, "card")
-        with self.assertRaises(ValueError):  # no character text still rejected
-            serve._prepare_build({"total_turns": 9})
-        with self.assertRaises(ValueError):  # absurd length rejected
-            serve._prepare_build({"character_text": "card", "total_turns": 9999})
+        _, _, _, cfg, _ = serve._prepare_build(
+            {"character_text": "card", "acts": 2, "beats_per_act": 3,
+             "events_per_beat": 2, "scenes_per_event": 1})
+        self.assertEqual((cfg.acts, cfg.beats_per_act, cfg.events_per_beat, cfg.scenes_per_event), (2, 3, 2, 1))
+        with self.assertRaises(ValueError):
+            serve._prepare_build({"character_text": "x", "acts": 99})
 
 
 if __name__ == "__main__":

@@ -1,15 +1,13 @@
 {
   "title": "",
-  "total_turns": 12,
-  "character_text": "PASTE the character card text here, or pass a character file to builder.py instead.",
-  "brief": "Optional one-line hint: genre, tone, musts/don'ts. Leave empty and the AI invents everything (roles, relationship, glossary, premise).",
-  "request": {
-    "player_role": "",
-    "character_role": "",
-    "relationship": "",
-    "campaign_request": "",
-    "glossary_request": "",
-    "worldbuilding": []
+  "premise": "",
+  "seed": "PASTE the seed / character card text here, or pass a seed file to builder.py instead.",
+  "tone_override": "",
+  "branches": {
+    "acts": 3,
+    "beats_per_act": 2,
+    "events_per_beat": 2,
+    "scenes_per_event": 1
   },
   "provider": {
     "base_url": "http://localhost:5001/v1",

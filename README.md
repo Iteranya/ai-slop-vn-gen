@@ -1,111 +1,67 @@
 # AI Slop VN Gen
 
-### *Linear visual novels, written upfront by AI and narrated live turn by turn*
+### *Fractal scene trees for tiny models — world → cast → acts → beats → events → scenes*
 
-A remake of [`ai-roguelite`](https://github.com/Iteranya/ai-roguelite) with
-**only Stat removed**. The character-creation and worldbuilding prompt
-engineering is the original's, ported faithfully:
+A narrative engine built for small/quantized LLMs (3B–8B class). Instead of asking a tiny model for a whole story, it expands **one node at a time**: each call turns one prompt-node into a few children, recursively, until the leaves are director's cue sheets. Prose rendering (stage 3) is deliberately not part of the tree builder.
 
-1. **Character facts** — labeled-lines extraction from card text into a
-   `Persona` (appearance, speech style, traits, goal, flaw, base prompt,
-   short desc).
-2. **Resolve the request** — a dedicated small step where the builder AI
-   resolves your brief (player role, character role, relationship,
-   campaign brief) and **authors the worldbuilding glossary**
-   (`{term, definition}` entries) that the narrator later uses verbatim.
-   Steps 1–2 compile into one base block quoted into every later prompt.
-3. **Premise, then three act summaries** — one small call each.
-4. **Event lists per act, context accumulating** — Act 1's prompt sees
-   base + premise + Act 1 summary; Act 2's adds Act 2; Act 3's sees all
-   three acts. Every turn gets exactly one **unique event** (own name,
-   place, situation, outcome) — no random pool, no special/peculiar
-   turns, no gates, no stats, nothing to fail. No schedule: code only
-   splits `total_turns` into the three act ranges and stamps order.
+> Development disclosure: vibe-coded. Human direction, machine typing, human judgment calls (particularly about the name).
 
-**Length is a parameter.** Ask for 7 turns, 30 turns, or 60 — the three
-act summaries shape the arc and `total_turns` (split into three act
-ranges in code) flows through the generator, server, CLI (`--turns`),
-and the browser form.
+## The fractal chain (prompts.py)
 
-Then you read it as a linear visual novel: each turn's prose is written
-**live by the LLM** from that turn's pre-written beats (continuity from
-earlier turns included). Narration off or broken? The stored beats show
-instead and the story plays identically.
+**Stage 1 — world, tone & sandboxed cast**
+1. `01_world` — premise → `world_details` + one-sentence `tone_compass` (overridable)
+2. `02_glossary`, `03_roles` — expand the world kernel into terms and professions
+3. `04_cast_roster` — cast of 4; seed-named mandatory members pinned to CHAR_01/CHAR_02
+4. `05_character_sandbox` — one isolated profile per cast member (no cross-mentions)
 
-> Development disclosure: vibe-coded, same as the original. Human direction,
-> machine typing, human judgment calls (particularly about the name).
+**Stage 2 — fractal decomposition (telegraphic cue sheets, no prose)**
+5. `06_acts` — partition the seed into exactly N acts, strict non-overlapping slices
+6. `07_beats` — each act → beats of OBJECTIVE / FRICTION / SHIFT
+7. `08_events` — each beat → events of WHERE / ACTION / COUNTERPLAY / CONSEQUENCE
+8. `09_scenes` — each event → scenes of FOCUS / DYNAMIC / TURN / END STATE (+ valid char IDs)
 
-## Quick start — no AI required
+Pacing is computed in code (`get_phase`: setup → escalation → climax → resolution only on the final beat of the final act), never left to the model. Each level receives the previous siblings as DO-NOT-REPEAT context. Leaf count = `acts × beats_per_act × events_per_beat × scenes_per_event` — you set branching factors, not a turn total.
 
-A complete sample story is tracked in git, so a fresh clone just works:
+**Stage 3 — leaf render (not run by the tree builder)**
+`10_image_prompt` and `11_prose` exist in `prompts.py` for when rendering is wired up.
+
+## Build a scene tree
 
 ```
-python serve.py            # browser VN: http://127.0.0.1:8000
-python play_terminal.py    # same story, in your terminal (Enter = next turn)
+python builder.py character.txt
+python builder.py character.txt --acts 3 --beats-per-act 2 --events-per-beat 2 --scenes-per-event 1
+python builder.py --template template.example.json
 ```
 
-## Generating your own story
+Character/seed text is the only required input. Premise defaults to the seed text itself. Output: JSON tree in `stories/` (world spec, sandboxed cast, act→beat→event→scene cue sheets). No prose is rendered.
 
-Give it a character and a story request; it writes the whole story in
-small model calls (facts → arc → events per act), sized for local models.
+Provider: anything OpenAI-compatible (template `provider` > env > KoboldCpp `http://localhost:5001/v1` default). Keys stay server-side / in `.env`, never printed.
 
-**Browser:** `python serve.py`, open the page, unfold *Build a new story*,
-fill in the request (roles, relationship, brief, glossary request, length),
-hit *Generate the story*.
+## Play the sample (flattened adapter)
 
-**CLI:**
+`serve.py` still serves a playable VN: its builder runs the same fractal engine and flattens leaf scenes into playable events (stored cue beats as fallback prose).
 
 ```
-python builder.py character.txt \
-  --player-role "a guest who has come to stay for the season" \
-  --character-role "the disgraced heir running the family inn" \
-  --relationship "strangers thrown together; the player only witnesses and nudges" \
-  --premise "Slice-of-life drama, gentle and wry. One season. No romance subplot." \
-  --ending-hint "She keeps the inn but changes what it is" \
-  --glossary-request "the island, its ferry customs, the harbour company, local slang" \
-  --turns 12
-python builder.py --template template.example.json   # copy it to template.json first
+python serve.py            # http://127.0.0.1:8000
+python play_terminal.py    # sample story in the terminal
 ```
 
-Output is a plain JSON file in `stories/` — drop files in, the reader
-picks them up with no registry edits. Copy `template.example.json` to
-`template.json` (gitignored) for local provider overrides.
-
-## Provider
-
-Anything OpenAI-compatible. Defaults to local KoboldCpp
-(`http://localhost:5001/v1`, model `koboldcpp`). Override via env
-(`OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY`/`OPENROUTER_API_KEY`,
-`OPENAI_TIMEOUT`, `OPENAI_MAX_TOKENS`), the `--model`/`--timeout` server
-flags, or the in-page *AI provider* panel. Keys live in env/`.env`, stay
-server-side, and are never returned by `/config`.
+`stories/sample_first_month.json` and `stories/live_story_glm47.json` are tracked sample outputs.
 
 ## Layout
 
 ```
-serve.py           browser server: VN page, /narrate-stream (SSE), /build-story-stream, /config, story CRUD
-index.html         the visual novel (single file, no build step)
-builder.py         CLI story builder (--turns sets the length)
-play_terminal.py   terminal reader (stored beats, or --llm for live narration)
-generator.py       cumulative chain: facts -> resolve -> premise -> 3 acts -> event lists; GenerationError with snippets
-prompts.py         chain prompts (facts/resolve/premise/acts/events) + live narration prompt
-parser.py          persona/premise/acts extraction, resolved-request merge, event-list enforcement
-models.py          Persona / Event / WorldTerm / StoryRequest / Story (ai-roguelite's, minus Stat)
-llm.py             stdlib OpenAI-compatible client (streaming, reasoning deltas)
-stories/           story JSON files (sample_first_month.json is tracked — it just runs)
-tests/             stdlib unittest suite (fake-LLM end-to-end at variable lengths)
+prompts.py       01-11 fractal prompt templates + fill() (+ narration compat)
+generator.py     stage 1-2 orchestrator (JSON queries, phase code, retry), generate_story adapter
+models.py        Persona/Event/Story (playback) + SceneTree/BranchConfig (fractal tree)
+parser.py        cue-sheet parsing, tolerant JSON extraction, legacy list parsers
+builder.py       CLI: seed text -> scene-tree JSON (branch-factor flags)
+serve.py         web VN + builder endpoint (flattened adapter), provider config
+llm.py           stdlib OpenAI-compatible client (streaming, reasoning deltas)
+index.html       browser VN (single file)
+play_terminal.py terminal reader for flattened stories
+tests/           fake-LLM tests: phase rules, cue parsing, tree product, context accumulation
 ```
-
-## Endpoints
-
-| Route | What |
-|---|---|
-| `GET /` | the VN page |
-| `GET /stories.json`, `GET /story?file=` | list/read story files |
-| `POST /story-save`, `POST /story-delete` | CRUD (saves keep a `.bak`) |
-| `POST /narrate-stream` | SSE live prose for one turn (payload: `story`, `turn`) |
-| `POST /build-story-stream` | SSE story generation (payload: `character_text`, `request`, `total_turns`) — `/build-story` is one-shot |
-| `POST /config` | set provider base/model/key in memory |
 
 ## Tests
 
@@ -113,8 +69,4 @@ tests/             stdlib unittest suite (fake-LLM end-to-end at variable length
 python -m unittest discover -s tests -v
 ```
 
-## Not built (on purpose, for now)
-
-PNG character-card parsing/export, image generation, branching choices
-(it's *linear*), save/resume mid-story, accounts/cloud. Zero dependencies —
-Python ≥3.11 stdlib only.
+Fake-LLM tests prove plumbing and context routing. Live runs against real tiny models are the real proof — per-step parse success on the target model is what counts.

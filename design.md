@@ -1,44 +1,41 @@
-# Design — ai-slop-vn-gen (DECIDED 2026-12-11, revised same day)
+# Design — ai-slop-vn-gen (fractal engine, DECIDED 2026-12-11)
 
-Remake of `ai-roguelite` with the RPG stripped out — but ONLY the RPG.
+Remake of `ai-roguelite` prompt engineering, reworked around a fractal
+decomposition chain for tiny models. Supersedes the cumulative
+premise→acts→events design and the earlier schedule/total-turns design.
 
 ## Settled decisions
-- **Stat is gone.** No stats, training, gates, checks, or random pool —
-  nothing to fail at in a linear story.
-- **Event stays**, redefined: exactly **one unique Event per turn**
-  (no peculiar/special turns, no random-event pool). Every turn has its
-  own event with its own name/place/situation/outcome.
-- **Character creation + worldbuilding prompt engineering is kept**
-  from ai-roguelite, ported faithfully:
-  - Step 1 labeled-lines character-facts extraction → `Persona`
-    (appearance, speech style, traits, goal, flaw, base prompt, short desc).
-  - Step 2 numbered-list character arc over the story's turns.
-  - The story request mechanism: human brief (player role, character
-    role, relationship, campaign brief, glossary request) is
-    *background* in early steps and *authoring instructions* in the
-    events step, where the builder AI writes the RESOLVED request —
-    including authored `worldbuilding` glossary definitions — into the
-    output JSON. Parser merges resolved-wins / human-fallback.
-    The runtime narrator reads the resolved glossary, never the ask.
-- **Length is a parameter, not 30.** `total_turns` flows through
-  prompts → generator → serve → builder CLI (`--turns`) →
-  browser form. Default 30 (`DEFAULT_TOTAL_TURNS`), bounds 3..365.
-  Act shape (opening/settle/rise/midpoint/climax/epilogue purposes)
-  scales by relative position. The tracked sample happens to be a
-  30-turn story; the code assumes no length anywhere (labels read
-  `len(events)`/`total_turns`).
-- The AI generates the **entire story upfront** (facts → resolved
-  worldbuilding → premise → three act summaries → one unique event per
-  turn, generated act-by-act with accumulating context). Prose is written **live per
-  turn** at read time; the event's beats are the contract; narration
-  off/failed → stored beats shown.
-- Reader interaction: advance the turn, optional one-line direction
-  nudge that cannot change the plot. Linear means linear.
-- Zero dependencies: Python ≥3.11 stdlib only. One HTML file.
-- A playable sample story is tracked in git (`stories/sample_first_month.json`,
-  already in the new schema) so a fresh clone runs with no LLM.
-- Repo: `Iteranya/ai-slop-vn-gen` (public, matching `ai-roguelite`).
+- **Fractal expansion:** one node → a few children, recursively.
+  premise/seed → acts → beats → events → scenes (cue sheets) → prose.
+  Each call expands exactly one node; no call asks a tiny model to hold
+  or count the whole story.
+- **Stage 1:** world kernel + tone_compass (`01_world`, tone overridable
+  in code), glossary + roles expansion, cast roster (seed-named members
+  pinned first), then one isolated sandbox profile per character.
+- **Stage 2:** acts strictly partition the seed; beats are telegraphic
+  Objective/Friction/Shift cards; events are WHERE/ACTION/COUNTERPLAY/
+  CONSEQUENCE; scenes are FOCUS/DYNAMIC/TURN/END STATE. No prose until
+  leaves (stage 3 prompts 10/11 exist but are not run by the builder).
+- **Pacing in code:** `get_phase(act, total_acts, beat, total_beats)` —
+  setup/act1, escalation/middle, climax/final-act non-final beats,
+  resolution only on the final beat. The model never decides pacing.
+- **Branching factors, not totals:** leaf (scene) count =
+  acts × beats_per_act × events_per_beat × scenes_per_event.
+  `total_turns` survives only as the flattened playback adapter's
+  event count (len of leaves).
+- **Accumulating anti-repeat context:** each node prompt receives
+  previous siblings' cue sheets with DO-NOT-REPEAT instructions.
+  Downstream prompts drop the seed/global premise to stay lean.
+- **Structured JSON per call** with tolerant extraction + one
+  corrected retry, then a named GenerationError with a reply snippet.
+- **Playback compat:** `generate_story()` flattens leaves into the
+  older Story/Event shape so serve.py/terminal reader keep working
+  with stored beats as fallback. The tree builder CLI outputs the raw
+  SceneTree.
+- Zero dependencies: Python ≥3.11 stdlib only. Sample outputs tracked
+  in git so the repo runs with no model at all.
 
-## Explicitly not built
-PNG card ingestion/export, image generation, branching choices,
-save/resume mid-story, accounts/cloud.
+## Explicitly not built (yet)
+Stage-3 rendering in the tree builder (prose/image prompts exist as
+templates), PNG card ingestion/export, branching choices (linear),
+save/resume, accounts/cloud.

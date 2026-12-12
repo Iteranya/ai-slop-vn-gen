@@ -80,6 +80,94 @@ class Story:
     total_turns: int = DEFAULT_TOTAL_TURNS
 
 
+# ---------------------------------------------------------------------------
+# Fractal scene tree (prompts.py stages 1-2; no rendering)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class BranchConfig:
+    """Fractal branching factors. Leaf (scene) count = product of all four."""
+    acts: int = 3
+    beats_per_act: int = 2
+    events_per_beat: int = 2
+    scenes_per_event: int = 1
+
+    @property
+    def total_scenes(self) -> int:
+        return self.acts * self.beats_per_act * self.events_per_beat * self.scenes_per_event
+
+
+@dataclass
+class WorldSpec:
+    world_details: str = ""
+    tone_compass: str = ""
+    glossary_details: str = ""
+    roles_details: str = ""
+
+
+@dataclass
+class CastMember:
+    char_id: str = ""
+    name: str = ""
+    roster_details: str = ""
+    character_details: str = ""
+
+
+@dataclass
+class SceneNode:
+    scene_id: str = ""
+    leaf_index: int = 0
+    act_idx: int = 0
+    beat_idx: int = 0
+    event_idx: int = 0
+    scene_idx: int = 0
+    phase: str = ""
+    scene_details: str = ""
+    cue: dict = field(default_factory=dict)
+    present_characters: list[str] = field(default_factory=list)
+
+
+@dataclass
+class EventNode:
+    event_id: str = ""
+    act_idx: int = 0
+    beat_idx: int = 0
+    event_idx: int = 0
+    phase: str = ""
+    event_details: str = ""
+    cue: dict = field(default_factory=dict)
+    scenes: list[SceneNode] = field(default_factory=list)
+
+
+@dataclass
+class BeatNode:
+    beat_id: str = ""
+    act_idx: int = 0
+    beat_idx: int = 0
+    phase: str = ""
+    beat_details: str = ""
+    cue: dict = field(default_factory=dict)
+    events: list[EventNode] = field(default_factory=list)
+
+
+@dataclass
+class ActNode:
+    act_idx: int = 0
+    summary: str = ""
+    beats: list[BeatNode] = field(default_factory=list)
+
+
+@dataclass
+class SceneTree:
+    title: str = ""
+    premise: str = ""
+    seed: str = ""
+    world: WorldSpec = field(default_factory=WorldSpec)
+    cast: list[CastMember] = field(default_factory=list)
+    acts: list[ActNode] = field(default_factory=list)
+    branches: BranchConfig = field(default_factory=BranchConfig)
+
+
 def from_dict(cls, data):
     if not isinstance(data, dict):
         raise TypeError(f"{cls.__name__} expects a dict, got {type(data).__name__}")

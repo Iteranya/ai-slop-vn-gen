@@ -178,3 +178,41 @@ def parse_event_list(result: str, expected_turns: list[int], act: int,
                 fallback=act_summary,
             ))
     return events, missing
+
+
+# ---------------------------------------------------------------------------
+# Fractal-engine helpers: tolerant JSON extraction + cue-sheet parsing
+# ---------------------------------------------------------------------------
+
+import json as _json
+
+
+def extract_json_object(text: str) -> dict:
+    """First JSON object in a reply, fences tolerated. Raises ValueError."""
+    t = (text or "").strip()
+    if t.startswith("```"):
+        lines = t.splitlines()[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        t = "\n".join(lines)
+    start, end = t.index("{"), t.rindex("}") + 1
+    data = _json.loads(t[start:end])
+    if not isinstance(data, dict):
+        raise ValueError("top-level JSON is not an object")
+    return data
+
+
+def parse_cue_sheet(text: str, labels: list[str]) -> dict[str, str]:
+    """'- OBJECTIVE: ...' blocks -> {LABEL: value}. Continuations append."""
+    out: dict[str, str] = {}
+    current = None
+    label_alt = "|".join(re.escape(x) for x in labels)
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        m = re.match(rf"[-*•]?\s*({label_alt})\s*:\s*(.*)$", line, re.I)
+        if m:
+            current = m.group(1).upper()
+            out[current] = m.group(2).strip()
+        elif current and line:
+            out[current] = (out[current] + " " + line).strip()
+    return out

@@ -73,7 +73,12 @@
       </label>
       <div class="row">
         <label style="flex:1;">Title (optional) <input type="text" id="buildTitle" placeholder="Leave blank and the AI names it"></label>
-        <label style="flex:1; max-width:180px;">Turns (length) <input type="number" id="buildTurns" value="30" min="3" max="365"></label>
+      </div>
+      <div class="row">
+        <label style="flex:1;">Acts <input type="number" id="buildActs" value="3" min="1" max="12"></label>
+        <label style="flex:1;">Beats / act <input type="number" id="buildBeats" value="2" min="1" max="12"></label>
+        <label style="flex:1;">Events / beat <input type="number" id="buildEvents" value="2" min="1" max="12"></label>
+        <label style="flex:1;">Scenes / event <input type="number" id="buildScenes" value="1" min="1" max="12"></label>
       </div>
       <label>Brief (optional) — anything you want the AI to honour: genre, tone, musts &amp; don'ts. Leave empty and it invents roles, relationship, glossary and premise itself.
         <textarea id="buildBrief" rows="2" placeholder="e.g. Slice-of-life coastal drama, gentle and wry. No romance subplot."></textarea>
@@ -386,7 +391,10 @@ $("buildBtn").onclick = async () => {
   const btn = $("buildBtn"); btn.disabled = true;
   const payload = {
     title: $("buildTitle").value.trim(),
-    total_turns: parseInt($("buildTurns").value || "30", 10),
+    acts: parseInt($("buildActs").value || "3", 10),
+    beats_per_act: parseInt($("buildBeats").value || "2", 10),
+    events_per_beat: parseInt($("buildEvents").value || "2", 10),
+    scenes_per_event: parseInt($("buildScenes").value || "1", 10),
     character_text: $("buildCharacter").value.trim(),
     request: {
       brief: $("buildBrief").value.trim(),
