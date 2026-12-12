@@ -224,17 +224,29 @@ async function streamPost(url, payload, onEvent) {
 }
 
 // --- story loading -----------------------------------------------------------
+// Throttled thinking display: reasoning can stream thousands of chunks;
+// rewriting the pane per chunk (copy+slice+scroll) froze/crashed the tab.
+// Buffer chunks and flush at most once per animation frame, capped size.
+let _thinkPending = "", _thinkRaf = 0;
 function showThinking(t) {
   const panel = $("thinkingPanel"), tx = $("thinkingText");
   if (!panel || !tx || !t) return;
   panel.hidden = false;
   panel.open = true;
-  tx.textContent = (tx.textContent + t).slice(-60000);
-  tx.scrollTop = tx.scrollHeight;
+  _thinkPending += t;
+  if (_thinkRaf) return;
+  _thinkRaf = requestAnimationFrame(() => {
+    _thinkRaf = 0;
+    tx.textContent = (tx.textContent + _thinkPending).slice(-12000);
+    _thinkPending = "";
+    tx.scrollTop = tx.scrollHeight;
+  });
 }
 
 function resetThinking() {
   const panel = $("thinkingPanel");
+  if (_thinkRaf) { cancelAnimationFrame(_thinkRaf); _thinkRaf = 0; }
+  _thinkPending = "";
   if (panel) { panel.hidden = true; panel.open = false; $("thinkingText").textContent = ""; }
 }
 
@@ -478,6 +490,17 @@ $("fullRenderBtn").onclick = async () => {
   panel.hidden = false; panel.open = true; out.innerHTML = "";
   st.classList.remove("error"); st.textContent = "Starting full render…";
   const bodies = {};
+  const pendingBody = {};
+  let bodyRaf = 0;
+  const flushBodies = () => {
+    bodyRaf = 0;
+    for (const k of Object.keys(pendingBody)) {
+      const d = bodies[k];
+      if (d) d.textContent += pendingBody[k];
+      delete pendingBody[k];
+    }
+  };
+  const scheduleFlush = () => { if (!bodyRaf) bodyRaf = requestAnimationFrame(flushBodies); };
   let doneEv = null;
   try {
     await streamPost("/render-all-stream", {tree: STORY_RAW, file: currentFile, max_attempts: 3}, (ev) => {
@@ -493,9 +516,13 @@ $("fullRenderBtn").onclick = async () => {
       }
       else if (ev.scene_done) { st.textContent = `Scene ${ev.leaf_index + 1} done (${ev.chars} chars, attempt ${ev.attempt}).`; }
       else if (ev.attempt_failed) { st.textContent = `⚠️ Scene ${ev.leaf_index + 1} attempt ${ev.attempt} rejected: ${ev.error || ""} — retrying…`; }
-      else if (ev.text && !ev.done) { const d = bodies[ev.leaf_index]; if (d) d.textContent += ev.text; }
+      else if (ev.text && !ev.done) {
+        pendingBody[ev.leaf_index] = (pendingBody[ev.leaf_index] || "") + ev.text;
+        scheduleFlush();
+      }
       else if (ev.attempt != null) {
         st.textContent = `Scene ${ev.leaf_index + 1} — attempt ${ev.attempt}…`;
+        delete pendingBody[ev.leaf_index];
         const d = bodies[ev.leaf_index]; if (d) d.textContent = "";
       }
       else if (ev.done) { doneEv = ev; }
@@ -504,6 +531,7 @@ $("fullRenderBtn").onclick = async () => {
     st.textContent = "⚠️ Full render failed: " + e.message;
     st.classList.add("error");
   }
+  if (bodyRaf) { cancelAnimationFrame(bodyRaf); flushBodies(); }
   if (doneEv) {
     if (doneEv.complete) {
       st.textContent = `✅ Full render complete: ${doneEv.rendered_count}/${doneEv.total} scenes — saved to stories/${doneEv.file}`;
