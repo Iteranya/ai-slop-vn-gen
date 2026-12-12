@@ -133,6 +133,28 @@ class RoundTripTests(unittest.TestCase):
 
 
 class ServeTests(unittest.TestCase):
+    def test_render_scene_uses_prose_prompt(self):
+        import serve
+        root = Path(__file__).resolve().parent.parent
+        tree = json.loads((root / "stories" / "scene_tree_glm47.json").read_text(encoding="utf-8"))
+
+        class FakeLLM:
+            prompt = ""
+            def complete(self, prompt):
+                # object attribute assignment on class attr via instance below
+                FakeLLM.prompt = prompt
+                return json.dumps({"prose": "Rendered prose with <channel> tags."})
+        old = serve.LLM
+        fake = FakeLLM()
+        serve.LLM = fake
+        try:
+            out = serve._render_scene({"tree": tree, "leaf_index": 0, "recent_prose": []})
+        finally:
+            serve.LLM = old
+        self.assertEqual(out, "Rendered prose with <channel> tags.")
+        self.assertIn("SETUP & CATALYST", FakeLLM.prompt)
+        self.assertIn("FOCUS:", FakeLLM.prompt)
+
     def test_prepare_build_branch_config(self):
         import serve
         _, _, _, cfg, _ = serve._prepare_build(

@@ -20,8 +20,9 @@ from urllib.parse import parse_qs, urlparse
 
 from generator import GenerationError, clean_narration, generate_story
 from llm import OpenAICompatibleLLM, load_api_key
-from models import BranchConfig, StoryRequest, WorldTerm, story_from_dict
-from prompts import narration_prompt
+from models import BranchConfig, SceneTree, StoryRequest, WorldTerm, from_dict, story_from_dict
+from parser import extract_json_object
+from prompts import fill, narration_prompt
 
 ROOT = Path(__file__).resolve().parent
 INDEX = ROOT / "index.html"
@@ -192,6 +193,56 @@ def _narrate(payload: dict) -> str:
     return clean_narration(LLM.complete(prompt), fallback)
 
 
+def _tree_leaves(tree):
+    return [s for a in (tree.acts or []) for b in (a.beats or [])
+            for e in (b.events or []) for s in (e.scenes or [])]
+
+
+def _scene_cue_fallback(scene) -> str:
+    return getattr(scene, "scene_details", "") or ""
+
+
+def _render_scene(payload: dict) -> str:
+    """Stage-3 leaf render: one scene cue sheet -> prose via 11_prose."""
+    tree = from_dict(SceneTree, payload["tree"])
+    leaves = _tree_leaves(tree)
+    idx = int(payload.get("leaf_index") or 0)
+    if not (0 <= idx < len(leaves)):
+        raise ValueError(f"leaf_index out of range: {idx}")
+    scene = leaves[idx]
+    cast_by_id = {m.char_id: m for m in (tree.cast or [])}
+    active_lines = []
+    for cid in (scene.present_characters or []):
+        m = cast_by_id.get(cid)
+        if m:
+            active_lines.append(f"{m.char_id} {m.name}: {m.character_details or m.roster_details}")
+    prev_parts = []
+    for prev in leaves[max(0, idx - 2):idx]:
+        prev_parts.append(prev.scene_details)
+    for prose in [str(p) for p in (payload.get("recent_prose") or [])][-2:]:
+        prev_parts.append(f"[previously rendered]\n{prose}")
+    prompt = fill(
+        "11_prose",
+        tone=(tree.world.tone_compass if tree.world else "") or "Balanced dramatic storytelling.",
+        narrative_phase=scene.phase or "",
+        active_character_cards="\n".join(active_lines) or "(no character cards)",
+        previous_scenes="\n\n".join(prev_parts) or "(none — first scene)",
+        scene_details=scene.scene_details or "",
+    )
+    direction = str(payload.get("direction") or "").strip()
+    if direction:
+        prompt += f"\nReader direction (honour it without breaking the cue sheet): {direction}"
+    reply = LLM.complete(prompt)
+    try:
+        prose = extract_json_object(reply).get("prose") or ""
+    except Exception:
+        prose = ""
+        m = re.search(r'"prose"\s*:\s*"(.*)"\s*}\s*$', reply or "", re.S)
+        if m:
+            prose = m.group(1).encode().decode("unicode_escape", errors="ignore")
+    return clean_narration(prose, _scene_cue_fallback(scene))
+
+
 class Handler(BaseHTTPRequestHandler):
     wbufsize = 0
 
@@ -305,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
-        allowed = ("/narrate", "/narrate-stream", "/config", "/story-save",
+        allowed = ("/narrate", "/narrate-stream", "/render-scene", "/config", "/story-save",
                    "/story-delete", "/build-story", "/build-story-stream")
         if self.path not in allowed:
             self._send(404, b"not found", "text/plain")
@@ -331,6 +382,14 @@ class Handler(BaseHTTPRequestHandler):
                 except GenerationError as e:
                     raise ValueError(f"{e} | provider: {_provider_label()}") from e
                 self._json(200, _finish_build(story, file_name))
+            elif self.path == "/render-scene":
+                try:
+                    with _LLM_LOCK:
+                        rendered = _render_scene(payload)
+                    self._json(200, {"text": rendered, "rendered": True})
+                except Exception as e:
+                    self._json(200, {"text": str(payload.get("fallback") or ""),
+                                      "rendered": False, "error": str(e)})
             elif self.path == "/narrate-stream":
                 self._narrate_stream(payload)
             else:

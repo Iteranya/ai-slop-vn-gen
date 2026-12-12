@@ -143,6 +143,7 @@
 <script>
 const $ = id => document.getElementById(id);
 let STORY = null;
+let STORY_RAW = null;     // original JSON (tree schema) for /render-scene
 let idx = 0;              // index into STORY.events
 let started = false;
 let narrating = false;
@@ -182,6 +183,41 @@ async function streamPost(url, payload, onEvent) {
 }
 
 // --- story loading -----------------------------------------------------------
+function flattenTree(data) {
+  const castById = {};
+  (data.cast || []).forEach(c => { castById[c.char_id] = c.name; });
+  const events = [];
+  let leaf = 0;
+  (data.acts || []).forEach(act => {
+    (act.beats || []).forEach(beat => {
+      (beat.events || []).forEach(ev => {
+        (ev.scenes || []).forEach(scene => {
+          leaf += 1;
+          const present = (scene.present_characters || []).map(id => castById[id] || id).join(", ");
+          const lines = [];
+          const bc = beat.cue || {}, ec = ev.cue || {}, sc = scene.cue || {};
+          if (bc.OBJECTIVE) lines.push(`Objective: ${bc.OBJECTIVE}`);
+          if (bc.FRICTION) lines.push(`Friction: ${bc.FRICTION}`);
+          if (bc.SHIFT) lines.push(`Shift: ${bc.SHIFT}`);
+          lines.push("", `Where: ${ec.WHERE || ""}`, `Action: ${ec.ACTION || ""}`,
+                     `Counterplay: ${ec.COUNTERPLAY || ""}`, `Consequence: ${ec.CONSEQUENCE || ""}`,
+                     "", `Focus: ${sc.FOCUS || ""}`, `Dynamic: ${sc.DYNAMIC || ""}`,
+                     `Turn: ${sc.TURN || ""}`, `End state: ${sc["END STATE"] || ""}`);
+          events.push({
+            id: scene.scene_id, turn: leaf, act: act.act_idx,
+            name: (ec.ACTION || sc.FOCUS || `Scene ${leaf}`).slice(0, 64),
+            location: ec.WHERE || "", mood: (sc.TURN || "").slice(0, 40),
+            phase: scene.phase || "", present,
+            story: lines, fallback: lines.join("\n"),
+          });
+        });
+      });
+    });
+  });
+  return { name: data.title || "Scene Tree", desc: data.premise || "",
+           total_turns: events.length, events, _isTree: true };
+}
+
 async function loadStoryList(prefer) {
   const sel = $("storySelect");
   try {
@@ -201,7 +237,8 @@ async function loadStoryList(prefer) {
       return;
     }
     sel.value = (prefer && files.includes(prefer)) ? prefer
-      : (files.includes("sample_first_month.json") ? "sample_first_month.json" : files[0]);
+      : (files.includes("scene_tree_glm47.json") ? "scene_tree_glm47.json"
+      : (files.includes("sample_first_month.json") ? "sample_first_month.json" : files[0]));
     await loadStory(sel.value);
   } catch (e) {
     $("status").textContent = "Could not list stories: " + e.message;
@@ -213,6 +250,8 @@ async function loadStory(file) {
   const r = await fetch("/story?file=" + encodeURIComponent(file));
   if (!r.ok) throw new Error("story not found: " + file);
   STORY = await r.json();
+  STORY_RAW = STORY;
+  if (Array.isArray(STORY.acts)) STORY = flattenTree(STORY);   // fractal scene tree -> playable leaves
   STORY.events = (STORY.events || []).slice().sort((a, b) => (a.turn || 0) - (b.turn || 0));
   STORY.total_turns = STORY.total_turns || STORY.events.length;
   idx = 0; started = false; proseHistory = [];
@@ -245,6 +284,8 @@ function renderChrome() {
   const chips = [];
   if (s.location) chips.push(s.location);
   if (s.mood) chips.push(s.mood);
+  if (s.phase) chips.push(s.phase.split(":")[0]);
+  if (s.present) chips.push(s.present);
   $("stageChips").innerHTML = chips.map(c => `<span class="chip"></span>`)
     .join("");
   [...$("stageChips").children].forEach((el, i) => { el.textContent = chips[i]; });
@@ -294,6 +335,31 @@ async function renderDay(i) {
   if (!$("narrateToggle").checked) {
     finalText = fallback;
     $("status").textContent = "Narration off — showing today’s stored beats.";
+  } else if (STORY._isTree) {
+    // Stage-3 leaf render: press button -> AI renders this scene's prose (11_prose).
+    $("status").textContent = "Rendering scene with AI…";
+    try {
+      const r = await fetch("/render-scene", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tree: STORY_RAW, leaf_index: idx,
+          recent_prose: proseHistory.slice(-2),
+          direction, fallback,
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.text) {
+        finalText = d.text;
+        if (!d.rendered) $("status").textContent =
+          "AI render unavailable (" + (d.error || "error") + ") — showing the cue sheet.";
+      } else {
+        finalText = fallback;
+      }
+    } catch (e) {
+      finalText = fallback;
+      $("status").textContent = "AI render unavailable (" + e.message + ") — showing the cue sheet.";
+    }
   } else {
     try {
       let streamed = "";
