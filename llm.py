@@ -9,7 +9,16 @@ KoboldCpp, Ollama, OpenRouter, Google AI Studio, OpenAI itself.
 
 Env config: OPENAI_BASE_URL / OPENAI_API_KEY (or OPENROUTER_API_KEY) /
 OPENAI_MODEL / OPENAI_TIMEOUT (seconds, 0 = none) / OPENAI_MAX_TOKENS
-(unset = no client cap; the provider's own output limit governs).
+(unset = no client cap; the provider's own output limit governs) /
+OPENROUTER_REASONING_EFFORT / OPENROUTER_REASONING_MAX_TOKENS.
+
+OpenRouter token budgeting (per their docs): on Chat Completions,
+``max_completion_tokens`` is ONE shared budget for reasoning + visible
+output. A small budget can be consumed entirely by reasoning, returning
+``finish_reason: "length"`` with empty content. For OpenRouter we
+therefore default ``max_completion_tokens`` to 131072 (the documented
+reasoning allocation cap) unless explicitly configured, and can cap
+reasoning itself via ``reasoning.max_tokens`` / ``reasoning.effort``.
 """
 
 import json
@@ -93,8 +102,13 @@ def _reasoning_text(delta: dict) -> str:
 
 
 class OpenAICompatibleLLM:
+    # OpenRouter reasoning allocation cap (docs: 128,000 max). Used as the
+    # default shared reasoning+visible budget on OpenRouter only.
+    DEFAULT_OR_MAX_COMPLETION_TOKENS = 131072
+
     def __init__(self, base_url="", api_key="", model="", temperature=0.7,
-                 timeout=None, max_tokens=None):
+                 timeout=None, max_tokens=None,
+                 reasoning_effort=None, reasoning_max_tokens=None):
         self.base_url = normalize_base_url(base_url or os.environ.get("OPENAI_BASE_URL", ""))
         if api_key:
             self.api_key = api_key
@@ -111,9 +125,22 @@ class OpenAICompatibleLLM:
             # No client-side cap by default: reasoning models can legitimately
             # spend >8k tokens thinking before answering. Only send
             # max_tokens when explicitly configured (arg or env).
+            # (OpenRouter gets its large shared budget in _payload.)
             env_max = os.environ.get("OPENAI_MAX_TOKENS")
             max_tokens = int(env_max) if env_max else None
         self.max_tokens = max_tokens
+        self.reasoning_effort = reasoning_effort or os.environ.get("OPENROUTER_REASONING_EFFORT") or None
+        _env_rmax = os.environ.get("OPENROUTER_REASONING_MAX_TOKENS")
+        self.reasoning_max_tokens = reasoning_max_tokens if reasoning_max_tokens is not None \
+            else (int(_env_rmax) if _env_rmax else None)
+        if (self.reasoning_max_tokens is None and not self.reasoning_effort
+                and _is_openrouter(self.base_url)):
+            # Sane default: cap reasoning so it cannot eat the whole shared
+            # budget and starve the visible answer (docs-recommended
+            # alternative to a giant max_completion_tokens). 4096 tokens of
+            # thinking is generous for one scene; override via
+            # OPENROUTER_REASONING_MAX_TOKENS=0 (no cap) / _EFFORT.
+            self.reasoning_max_tokens = 4096
 
     def _payload(self, prompt, stream=False):
         payload = {
@@ -125,7 +152,19 @@ class OpenAICompatibleLLM:
             payload["stream"] = True
             if _is_openrouter(self.base_url):
                 payload["stream_options"] = {"include_usage": True}
-        if self.max_tokens:
+        if _is_openrouter(self.base_url):
+            # Shared reasoning+visible budget (docs: max_completion_tokens
+            # is the current key; max_tokens is deprecated alias).
+            payload["max_completion_tokens"] = self.max_tokens or self.DEFAULT_OR_MAX_COMPLETION_TOKENS
+            reasoning = {}
+            if self.reasoning_max_tokens:
+                reasoning["max_tokens"] = int(self.reasoning_max_tokens)
+            elif self.reasoning_effort:
+                reasoning["effort"] = self.reasoning_effort
+            if reasoning:
+                reasoning["exclude"] = False  # keep thinking visible in UI
+                payload["reasoning"] = reasoning
+        elif self.max_tokens:
             payload["max_tokens"] = self.max_tokens
         return payload
 
@@ -175,7 +214,14 @@ class OpenAICompatibleLLM:
             message = (choices[0].get("message") or {}) if choices else {}
         except Exception as e:
             raise RuntimeError(f"LLM request failed: unexpected response shape: {str(data)[:300]}") from e
-        return _message_text(message).strip()
+        text = _message_text(message).strip()
+        if not text and choices and choices[0].get("finish_reason") == "length":
+            raise RuntimeError(
+                "LLM request failed: reasoning consumed the entire completion "
+                "budget (finish_reason='length', empty content). Raise "
+                "max_completion_tokens or cap reasoning (reasoning.effort / "
+                "reasoning.max_tokens).")
+        return text
 
     def stream_send(self, prompt, on_reasoning=None):
         """Yield reply text chunks as the provider generates them (sync)."""
