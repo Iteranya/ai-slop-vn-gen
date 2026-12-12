@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from generator import BranchConfig, GenerationError, generate_scene_tree, generate_story, get_phase
-from llm import OpenAICompatibleLLM, _text_from_content, normalize_base_url
+from llm import OpenAICompatibleLLM, _message_text, _text_from_content, normalize_base_url
 from models import story_from_dict
 from parser import parse_cue_sheet
 
@@ -179,6 +179,11 @@ class OpenRouterCompatTests(unittest.TestCase):
             # prefer_openrouter must NOT fall back to the other provider's key
             self.assertEqual(load_api_key(_P("/nonexistent-root-xyz"), prefer_openrouter=True), "")
             self.assertEqual(load_api_key(_P("/nonexistent-root-xyz")), "arliai-key")
+
+    def test_message_text_never_substitutes_reasoning(self):
+        self.assertEqual(_message_text({"content": "real prose"}), "real prose")
+        self.assertEqual(_message_text({"content": None, "reasoning": "just thinking"}), "")
+        self.assertEqual(_message_text({"reasoning_content": "thinking only"}), "")
 
     def test_text_from_content_shapes(self):
         self.assertEqual(_text_from_content("abc"), "abc")

@@ -72,6 +72,13 @@ def _text_from_content(content) -> str:
     return ""
 
 
+def _message_text(message: dict) -> str:
+    """Final answer text only. Reasoning is NEVER substituted for content:
+    a reasoning-only/truncated response must surface as empty (callers
+    fall back to stored beats), not leak its thinking into the prose."""
+    return _text_from_content((message or {}).get("content"))
+
+
 def _reasoning_text(delta: dict) -> str:
     """Thinking text from one SSE delta, across provider shapes."""
     for key in ("reasoning_content", "reasoning"):
@@ -168,10 +175,7 @@ class OpenAICompatibleLLM:
             message = (choices[0].get("message") or {}) if choices else {}
         except Exception as e:
             raise RuntimeError(f"LLM request failed: unexpected response shape: {str(data)[:300]}") from e
-        text = _text_from_content(message.get("content"))
-        if not text:
-            text = _reasoning_text(message)  # reasoning-only final messages
-        return text.strip()
+        return _message_text(message).strip()
 
     def stream_send(self, prompt, on_reasoning=None):
         """Yield reply text chunks as the provider generates them (sync)."""
