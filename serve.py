@@ -62,11 +62,10 @@ def _apply_config(payload: dict) -> dict:
             LLM.api_key = payload["api_key"]
         elif _is_openrouter(base_url):
             # Switching to OpenRouter with 'keep key' would otherwise send
-            # the previous provider's key -> guaranteed 401. Prefer the
-            # provider-matching env/.env key when one exists.
-            preferred = load_api_key(ROOT, prefer_openrouter=True)
-            if preferred:
-                LLM.api_key = preferred
+            # the previous provider's key -> guaranteed 401. Adopt only a
+            # provider-matching env/.env key; otherwise clear so the panel
+            # honestly shows "no key" instead of a stale foreign key.
+            LLM.api_key = load_api_key(ROOT, prefer_openrouter=True)
         if "timeout" in payload:
             raw = payload.get("timeout")
             try:

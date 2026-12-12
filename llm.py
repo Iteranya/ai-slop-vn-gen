@@ -23,8 +23,7 @@ def load_api_key(root, prefer_openrouter: bool = False) -> str:
 
     Key order follows the provider: OpenRouter keys (sk-or-...) must not be
     shadowed by a stray OPENAI_API_KEY meant for another endpoint."""
-    order = ("OPENROUTER_API_KEY", "OPENAI_API_KEY") if prefer_openrouter \
-        else ("OPENAI_API_KEY", "OPENROUTER_API_KEY")
+    order = ("OPENROUTER_API_KEY",) if prefer_openrouter else ("OPENAI_API_KEY",)
     for var in order:
         if os.environ.get(var):
             return os.environ[var]
@@ -92,8 +91,8 @@ class OpenAICompatibleLLM:
         if api_key:
             self.api_key = api_key
         else:
-            _order = ("OPENROUTER_API_KEY", "OPENAI_API_KEY") if _is_openrouter(self.base_url) \
-                else ("OPENAI_API_KEY", "OPENROUTER_API_KEY")
+            _order = ("OPENROUTER_API_KEY",) if _is_openrouter(self.base_url) \
+                else ("OPENAI_API_KEY",)
             self.api_key = next((os.environ[v] for v in _order if os.environ.get(v)), "")
         self.model = model or os.environ.get("OPENAI_MODEL", "")
         self.temperature = temperature

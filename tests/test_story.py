@@ -164,6 +164,16 @@ class OpenRouterCompatTests(unittest.TestCase):
             local = OpenAICompatibleLLM(base_url="http://localhost:5001/v1", model="koboldcpp")
             self.assertEqual(local.api_key, "arliai-key")
 
+    def test_load_api_key_strict_provider_match(self):
+        import os
+        from pathlib import Path as _P
+        from unittest.mock import patch
+        from llm import load_api_key
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "arliai-key"}, clear=True):
+            # prefer_openrouter must NOT fall back to the other provider's key
+            self.assertEqual(load_api_key(_P("/nonexistent-root-xyz"), prefer_openrouter=True), "")
+            self.assertEqual(load_api_key(_P("/nonexistent-root-xyz")), "arliai-key")
+
     def test_text_from_content_shapes(self):
         self.assertEqual(_text_from_content("abc"), "abc")
         self.assertEqual(_text_from_content([{"type": "text", "text": "a"},
