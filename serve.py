@@ -56,15 +56,17 @@ def _apply_config(payload: dict) -> dict:
     if not model:
         raise ValueError("model is required")
     with _LLM_LOCK:
+        was_openrouter = _is_openrouter(LLM.base_url)
         LLM.base_url = base_url
         LLM.model = model
         if payload.get("api_key") is not None:
             LLM.api_key = payload["api_key"]
-        elif _is_openrouter(base_url):
-            # Switching to OpenRouter with 'keep key' would otherwise send
+        elif _is_openrouter(base_url) and not was_openrouter:
+            # FIRST switch to OpenRouter with 'keep key' would otherwise send
             # the previous provider's key -> guaranteed 401. Adopt only a
             # provider-matching env/.env key; otherwise clear so the panel
             # honestly shows "no key" instead of a stale foreign key.
+            # (Already on OpenRouter + blank field = keep the OR key.)
             LLM.api_key = load_api_key(ROOT, prefer_openrouter=True)
         if "timeout" in payload:
             raw = payload.get("timeout")

@@ -37,6 +37,8 @@
   #prose { font-size:18px; line-height:1.75; white-space:pre-wrap; color:#f2ead9; }
   #prose .placeholder { color:#8a7a63; font-style:italic; }
   #status { color:#c99b5f; font-style:italic; min-height:1.2em; margin:10px 0; font-size:14px; }
+  #status.error { color:#ffb4a2; font-style:normal; white-space:pre-wrap; background:#3a1710;
+    border:1px solid #8a3527; border-radius:8px; padding:10px 12px; }
   .progress { height:8px; background:#2e241a; border-radius:99px; overflow:hidden; margin:14px 0; }
   .progress > div { height:100%; background:#c99b5f; width:0%; transition: width .4s ease; }
   #dayList { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap:6px; margin-top:10px; }
@@ -332,6 +334,8 @@ async function renderDay(i) {
   const fallback = s.fallback || ((s.story || []).join("\n\n")) || s.desc || "";
   const direction = $("directionInput").value.trim();
   let finalText = "";
+  let renderError = "";
+  $("status").classList.remove("error");
 
   if (!$("narrateToggle").checked) {
     finalText = fallback;
@@ -350,14 +354,13 @@ async function renderDay(i) {
         else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
         else if (ev.done) {
           finalText = ev.text || streamed || fallback;
-          if (ev.rendered === false) $("status").textContent =
-            "AI render unavailable (" + (ev.error || "error") + ") — showing the cue sheet.";
+          if (ev.rendered === false) renderError = ev.error || "unknown render error";
         }
       });
       if (!finalText) finalText = streamed || fallback;
     } catch (e) {
       finalText = fallback;
-      $("status").textContent = "AI render unavailable (" + e.message + ") — showing the cue sheet.";
+      renderError = e.message;
     }
   } else {
     try {
@@ -370,12 +373,12 @@ async function renderDay(i) {
         if (ev.thinking) $("status").textContent = "The model is thinking…";
         else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
         else if (ev.done) finalText = ev.text || streamed;
-        else if (ev.error) { finalText = ev.text || fallback; $("status").textContent = "Narration failed — showing today’s stored beats."; }
+        else if (ev.error) { finalText = ev.text || fallback; renderError = ev.error; }
       });
       if (!finalText) finalText = fallback;
     } catch (e) {
       finalText = fallback;
-      $("status").textContent = "Narration unavailable (" + e.message + ") — showing today’s beat.";
+      renderError = e.message;
     }
   }
 
@@ -383,7 +386,13 @@ async function renderDay(i) {
   proseHistory[idx] = finalText;
   $("directionInput").value = "";
   $("directionInput").disabled = false;
-  $("status").textContent = "";
+  if (renderError) {
+    $("status").textContent = "⚠️ Render failed: " + renderError + " — showing the cue sheet / stored beats.";
+    $("status").classList.add("error");
+  } else {
+    $("status").textContent = "";
+    $("status").classList.remove("error");
+  }
   narrating = false;
   $("nextBtn").disabled = false;
   $("nextBtn").textContent = (idx >= STORY.events.length - 1) ? "The End — Restart" : `Next: Turn ${STORY.events[idx + 1].turn}`;
