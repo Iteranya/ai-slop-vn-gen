@@ -164,6 +164,15 @@ class OpenRouterCompatTests(unittest.TestCase):
             local = OpenAICompatibleLLM(base_url="http://localhost:5001/v1", model="koboldcpp")
             self.assertEqual(local.api_key, "arliai-key")
 
+    def test_no_default_max_tokens_cap(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {}, clear=True):
+            llm = OpenAICompatibleLLM(base_url="http://localhost:5001/v1", model="x")
+            self.assertNotIn("max_tokens", llm._payload("hi"))  # provider default governs
+        capped = OpenAICompatibleLLM(base_url="http://localhost:5001/v1", model="x", max_tokens=4096)
+        self.assertEqual(capped._payload("hi")["max_tokens"], 4096)
+
     def test_load_api_key_strict_provider_match(self):
         import os
         from pathlib import Path as _P

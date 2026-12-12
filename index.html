@@ -200,7 +200,7 @@ function showThinking(t) {
   if (!panel || !tx || !t) return;
   panel.hidden = false;
   panel.open = true;
-  tx.textContent = (tx.textContent + t).slice(-12000);
+  tx.textContent = (tx.textContent + t).slice(-60000);
   tx.scrollTop = tx.scrollHeight;
 }
 

@@ -8,7 +8,8 @@ KoboldCpp, Ollama, OpenRouter, Google AI Studio, OpenAI itself.
     for chunk in llm.stream_send(prompt): ...         # token streaming
 
 Env config: OPENAI_BASE_URL / OPENAI_API_KEY (or OPENROUTER_API_KEY) /
-OPENAI_MODEL / OPENAI_TIMEOUT (seconds, 0 = none) / OPENAI_MAX_TOKENS (8192).
+OPENAI_MODEL / OPENAI_TIMEOUT (seconds, 0 = none) / OPENAI_MAX_TOKENS
+(unset = no client cap; the provider's own output limit governs).
 """
 
 import json
@@ -100,7 +101,11 @@ class OpenAICompatibleLLM:
             timeout = int(os.environ["OPENAI_TIMEOUT"]) or None
         self.timeout = timeout
         if max_tokens is None:
-            max_tokens = int(os.environ["OPENAI_MAX_TOKENS"]) if os.environ.get("OPENAI_MAX_TOKENS") else 8192
+            # No client-side cap by default: reasoning models can legitimately
+            # spend >8k tokens thinking before answering. Only send
+            # max_tokens when explicitly configured (arg or env).
+            env_max = os.environ.get("OPENAI_MAX_TOKENS")
+            max_tokens = int(env_max) if env_max else None
         self.max_tokens = max_tokens
 
     def _payload(self, prompt, stream=False):
