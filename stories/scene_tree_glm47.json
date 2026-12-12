@@ -1,0 +1,578 @@
+{
+  "title": "Ghost Tide Scene Tree",
+  "premise": "Ilya Sorin, 34, a former signal operator on the night ferry between the port city and the island of Kett. She resigned after an accident she blames herself for and now works the harbour ticket booth, counting crossings obsessively. She wears a navy ticket-clerk coat with too many pockets, keeps her dark hair in a practical braid, and speaks in short, clipped sentences full of ferry schedules and weather reports. Traits: meticulous, dry-humoured, stubborn, guilt-ridden. Goal: she wants to be trusted with the night route again. Flaw: she will not ask for help and hides her mistakes even when fixing them is easy.",
+  "seed": "Ilya Sorin, 34, a former signal operator on the night ferry between the port city and the island of Kett. She resigned after an accident she blames herself for and now works the harbour ticket booth, counting crossings obsessively. She wears a navy ticket-clerk coat with too many pockets, keeps her dark hair in a practical braid, and speaks in short, clipped sentences full of ferry schedules and weather reports. Traits: meticulous, dry-humoured, stubborn, guilt-ridden. Goal: she wants to be trusted with the night route again. Flaw: she will not ask for help and hides her mistakes even when fixing them is easy.\n",
+  "world": {
+    "world_details": "The world is defined by the harsh, rhythmic divide between the industrial port city and the isolated, fog-shrouded island of Kett, connected only by an aging ferry system that functions as the region's lifeline. Physical reality is dominated by the whims of the tides, the biting salt air, and the mechanical necessity of precise schedules, where the 'night route' is a notorious stretch of dark water that demands absolute vigilance due to unpredictable currents and sudden fog. For ordinary people, the stakes are immediate and practical: missing a crossing means isolation or lost wages, and the safety of the voyage rests entirely on the competence of the crew. The atmosphere is one of functional routine and suppressed anxiety, where a signal operator’s mistake isn't just a bureaucratic error but a potential catastrophe, creating a culture that values meticulousness above all else but struggles to forgive human fallibility.",
+    "tone_compass": "Grounded, atmospheric maritime drama with dry wit; a quiet, melancholic study of guilt and competence that seeks redemption through professional reliability rather than grand heroics.",
+    "glossary_details": "**The Night Route**\nThe most treacherous thirteen nautical miles in the archipelago, a stretch of water where the continental shelf drops away abruptly, creating erratic, knife-edged currents that can drag a vessel miles off course in minutes. It is defined not just by distance, but by darkness; the shoreline lights of the port fade into a heavy, lightless void, and the approach to Kett is often blinded by sudden, rolling fog banks. People care about the Night Route because it is the only supply line for the island after dusk, carrying medicine, late-shift workers, and perishable goods. The tension it creates is absolute: it demands a level of hyper-vigilance that borders on the inhuman, turning a routine commute into a test of nerve where a momentary lapse in attention is the difference between a safe docking and a hull breach.\n\n**The Harbour Authority**\nA sprawling, rust-stained bureaucracy housed in the port's granite administration building, obsessed with timetables, liability waivers, and the appearance of infallibility. They control the manifests, assign the shifts, and hold the power to revoke a signal operator’s license for a single procedural error. People care about the Authority because they are the gatekeepers of livelihood; without their stamp, a worker is stranded on the wrong side of the water. The value they offer is structure, but the tension lies in their rigid, punitive culture. They value the *illusion* of reliability over the messy reality of human competence, fostering an environment where workers like Ilya would rather hide a near-miss than report it, fearing that honesty is treated as incompetence.\n\n**The Ticket Booth (The Glass Cage)**\nA small, damp cubicle at the head of Pier 4, constructed of thick, salt-etched glass and iron mesh, smelling perpetually of damp wool and ink. It is the purgatory for retired or injured staff—close enough to the water to smell the diesel, but too far from the bridge to affect the outcome of a voyage. For Ilya, it is a place of penance. People care about the booth only in passing, as a transactional nuisance to endure before boarding. The tension here is stasis; it is a place of observation without agency, where one watches the tides rise and fall without the power to navigate them, turning professional expertise into a lonely, clerical ritual.\n\n**Kett Island**\nA jagged, wind-scoured rock that sits perpetually in the shadow of the mainland’s industrial smog, inhabited by a tight-knit community of fishermen, cannery workers, and those who prefer the harsh margins to the city's crowded chaos. The island is physically defined by its sheer cliffs and the shroud of sea fog that clings to its peak for three-quarters of the year. Islanders care about the ferry not as a convenience, but as a respiratory system; if the boat stops, the island suffocates. The value of Kett is its isolation—a fortress of solitude—but the tension is its fragility. It is a place that requires resilience to inhabit, yet it relies entirely on the mainland's mechanical benevolence to survive.\n\n**Ferry Signal Lamps**\nHeavy, brass-cased shutter lamps mounted on the bridge wings and the signal towers, used to communicate Morse code across the water when the radio fails or the static from the electrical storms becomes too deafening. They are an archaic but necessary technology, requiring a rhythmic, physical dexterity that connects the operator to the machine. People care about them because they are the backup when technology fails, the final line of defense against a collision in the dark. The tension lies in their manual nature; they require a steady hand and a calm mind, meaning that in a crisis, the safety of the ship rests on the emotional stability of the person holding the shutter.\n\n**The Iron Ledger**\nThe physical, bound book in which every crossing, passenger count, and tonnage of cargo is recorded by hand in the ticket booth. It is not merely a log; it is a sacred text of the harbor, the ultimate arbiter of truth in a world of shifting tides. Ilya cares for it with an obsessive devotion, counting and recounting the rows to ensure the balance is zero at the end of the night. The value it creates is one of order imposed upon chaos, but the tension is the burden of absolute accuracy. In the Ledger, a smudge or a misplaced digit is not a typo—it is a sin that suggests the world is not under control, and for Ilya, it is a constant reminder of the cost of losing control.",
+    "roles_details": "Life on the strait is dictated by the iron hierarchy of the ferry, a rusting artery that pumps the lifeblood of commerce and connection between the industrial sprawl of the port and the isolation of Kett Island. At the top of this precarious pyramid, though they sit in the smallest, loneliest rooms, are the Signal Operators. They are the cold eyes of the fleet, tasked with the impossible mandate of imposing order on the chaotic water. To be a Signal Operator is to live in a state of suspended adrenaline; they are viewed by the public as near-mystical arbiters of safety, but by the crew, they are often seen as detached theoreticians who have never felt the vibration of a misfiring piston. Their professional pride is absolute, bordering on arrogance, rooted in the belief that they are the only thing standing between the passengers and the drowning dark. This breeds a deep, corrosive loneliness; they cannot show weakness, nor can they camaraderie with the deckhands, for that would imply a lack of the terrifying, solitary vigilance the job demands. When a Signal Operator falters—as Ilya did—the fall from grace is total, not because the system is cruel, but because it cannot afford to be anything else.\n\nBeneath them are the Deckhands and Engineers, the grease-stained hands of the operation. They view the world through the pragmatic lens of torque and tide. They distrust the Signal Operators' clipped commands and obsession with schedules, seeing them as men and women who play with toy boats in glass towers while the real work of keeping the hull intact happens in the freezing spray. The friction here is elemental: the crew fixes mechanical reality, while the operators navigate theoretical dangers. A deckhand might respect a schedule, but they fear the rust more than the clock. They clash constantly with the Ticket Clerks, whom they view as petty bureaucrats huddled in warm booths, disconnected from the biting salt air. The crew resents the clerks for closing the gates even when there is a sliver of time remaining, seeing it as a lack of empathy, while the clerks view the crew’s desire to wait as a reckless disregard for the tidal windows.\n\nThe Ticket Clerks and Harbour Masters form the bureaucratic shield that absorbs the daily panic of the commuting public. They are the gatekeepers of routine, the ones who must tell a frantic mother that she has missed the last crossing or that the fog is too thick to risk. Theirs is a war of attrition against the expectations of the islanders and the city dwellers. Islanders, dependent on the ferry for everything from medicine to mail, view the clerks as heartless functionaries, while the clerks see the islanders as desperate and unreasonable, unable to grasp the lethal physics of the currents. The clerks are obsessed with the ledger—the count of souls, the precise minute of departure—because meticulousness is their only defense against the chaos of human error. They envy the crew’s physical agency but look down on their lack of organizational discipline. Ultimately, these roles are locked in a reluctant, resentful symbiosis: the Operators need the Engineers to keep the lights on, the Engineers need the Operators to keep them off the rocks, and the Clerks need them both to validate the tickets. But in the fog, when the radio crackles and the engine groans, trust is a luxury they cannot afford; they rely instead on the cold comfort of procedure and the desperate hope that everyone else is as terrified of making a mistake as they are."
+  },
+  "cast": [
+    {
+      "char_id": "CHAR_01",
+      "name": "Ilya Sorin",
+      "roster_details": "Role: Former Night Signal Operator demoted to Harbour Ticket Clerk. Core Desire: To redeem herself through unimpeachable reliability and earn back the trust to command the night route. Personal Flaw: She is pathologically incapable of asking for help or admitting to small errors, driven by a guilt that convinces her any mistake is a fatal character flaw.",
+      "character_details": "Gender & Pronouns: Female, she/her. Visual Markers: A severe, navy-blue ticket-clerk coat burdened with an excessive number of pockets; dark hair pulled back into a tight, practical braid that never loosens; eyes constantly scanning the water or the ledger; posture that is rigid and unyielding against the biting salt air. Personality & Voice: Ilya is a study in suppressed anxiety and dry, salt-rimed competence. She speaks in clipped, staccato sentences, often peppering her speech with tide times, wind speeds, or schedule references rather than emotional disclosures. Her humor is rare and dry, often manifesting as a cynical observation about the inevitability of delays or the corrosiveness of the fog. She is meticulous to a fault, viewing the world through a lens of mechanical necessity where a deviation of one minute is a tragedy. Internal Conflict & Blind Spot: Her defining conflict is the desperate need to redeem herself through unimpeachable reliability, driven by a guilt over a past accident that she has not allowed herself to process. Her blind spot is the belief that competence equals infallibility; she is pathologically incapable of asking for help or admitting to small errors, convinced that any mistake is a moral failing that disqualifies her from the night route. She self-deceptively believes that hiding a mistake is a form of problem-solving, unaware that her silence is more dangerous than the error itself. Principles & Pressure: The one line she refuses to cross is the compromise of protocol or schedule; she believes routine is the only defense against the chaos of the sea. Under pressure, she does not raise her voice but withdraws, becoming hyper-focused and obsessive. She will compulsively count objects or check her pockets, frantically attempting to fix the issue in isolation to maintain the facade of control."
+    },
+    {
+      "char_id": "CHAR_02",
+      "name": "Silas Vane",
+      "roster_details": "Role: Chief Engineer of the aging ferry *Kett Runner*. Core Desire: To keep the rusting hull and failing engine together just long enough to retire with a full pension. Personal Flaw: He projects his deep-seated insecurity about the boat's seaworthiness onto the Signal Operators, blaming 'theoretical' errors for mechanical failures he is secretly ignoring.",
+      "character_details": "Gender: Male. Pronouns: He/Him. Silas is a man who appears to be composed of rust and diesel oil, possessing the grimy, weather-beaten texture of the ferry he maintains. He is a portrait of cynical endurance, motivated solely by the countdown to his pension and fueled by a deep, festering resentment of the vessel's fragility. He refuses to compromise on the sovereignty of the engine room, maintaining an ironclad principle that the bridge crew—especially Signal Operators—are meddling amateurs whose 'theoretical' interference disturbs the mechanical equilibrium of the ship. His blind spot is a profound self-deception: he is convinced that the catastrophic decay of the *Kett Runner* is due to operator incompetence rather than mechanical failure, leading him to invent complex, pseudo-scientific 'theoretical errors' to explain away the engine’s groans and shudders. This delusion allows him to ignore the reality that the hull is failing, protecting his ego but endangering everyone aboard. Physically, he moves with the stiffness of a man who has spent too long in cramped spaces, constantly rubbing grease from his hands onto his already-stained coveralls as if trying to erase his guilt. His speech is a low, gravelly rumble, often interrupted by a dry, hacking cough; he speaks in mechanical metaphors and dismissive grunts, using technical jargon as a shield against scrutiny. Under pressure, when the engine misfires or the currents push the boat too hard, he becomes aggressively defensive, shouting accusations about 'driver error' over the intercom to mask the sound of metal grinding against metal."
+    },
+    {
+      "char_id": "CHAR_03",
+      "name": "Elara Vance",
+      "roster_details": "Role: Current Night Signal Operator, Ilya's replacement. Core Desire: To achieve a perfect, unblemished record of on-time departures to prove she is better than the crew's low expectations. Personal Flaw: She is hiding severe sleep deprivation and reliance on stimulants, refusing to rest because she believes admitting fatigue is a sign of the weakness that got Ilya fired.",
+      "character_details": "Gender/Pronouns: Female, she/her. Elara is a tense, high-velocity presence in the signal booth, driven by a desperate need to validate her competence through an unblemished operational record. The principle she refuses to compromise on is absolute punctuality; she treats the scheduled departure time as a physical law that cannot be bent, believing that a single minute of delay is an admission of the inadequacy she fears others see in her. Her primary blind spot is the delusion that willpower and chemical stimulation can override biological necessity; she deceives herself into believing that the jangled, hyper-alert state induced by sleep deprivation and stimulants is actually 'peak clarity,' failing to realize her reaction times are deteriorating even as her obsession with the clock intensifies. Physically, she is gaunt, with dark circles she attempts to mask with the collar of her uniform coat, and she possesses a restless energy that makes sitting still difficult—she constantly clicks her pen or adjusts dials that are already set correctly. Her speech cadence is rapid and brittle, often skipping social niceties to barrage others with instrument readings and status updates. Under pressure, she does not falter but rather accelerates, becoming sharp and defensive, gripping the signal lever with white-knuckled intensity and refusing to acknowledge any external input that might suggest a delay is necessary."
+    },
+    {
+      "char_id": "CHAR_04",
+      "name": "Mara Kovic",
+      "roster_details": "Role: Islanders' Union Representative and frequent commuter. Core Desire: To force the Harbour Master to authorize additional night crossings, regardless of risk, to support the island's collapsing economy. Personal Flaw: She knows her adolescent son was the true cause of Ilya's accident—an act of vandalism she covered up—and she exploits Ilya's guilt to manipulate the schedule, terrified the truth will destroy her family.",
+      "character_details": "Gender: Female, she/her. She refuses to compromise on the economic survival of Kett Island, viewing the ferry schedule not as a safety guideline but as a chokehold that must be broken, regardless of the meteorological cost. Her defining blind spot is the delusion that her manipulation is a form of protection; she believes she is saving the island and her family simultaneously, unable to see that by exploiting a tragedy she helped cause, she is rotting the community from the inside out. Visually, she is a blur of worn wool and urgency, often seen pacing the dock with a heavy canvas tote overflowing with union manifests. Her speech is a rapid-fire barrage of logistics and emotional appeals, delivered with a forced, brittle confidence. Under pressure, her aggressive stance falters; she develops a twitch in her left eyelid and unconsciously rubs her thumb over the fraying edge of her coat sleeve, a physical tic of suppression that betrays the terror that her carefully constructed house of cards is about to collapse."
+    }
+  ],
+  "acts": [
+    {
+      "act_idx": 1,
+      "summary": "Act 1: Ilya Sorin spends her shift in the harbour ticket booth, a rigid figure in a navy coat, obsessively counting passengers and reconciling the ledger against the ferry schedule to distract herself from the biting salt air. The status quo of her self-imposed exile shatters when a sudden, dense fog bank rolls in off the ocean, coinciding with the night signal operator collapsing from a medical emergency just before the *Kett Lady* is due to depart. Captain Varen, desperate for someone who knows the old manual protocols for the treacherous night route, approaches Ilya. Seeing a chance to redeem herself through unimpeachable reliability, she accepts the post without hesitation, concealing a tremor in her hand and a nagging fatigue-induced headache, convinced that admitting any physical frailty would disqualify her.",
+      "beats": [
+        {
+          "beat_id": "beat_01_01",
+          "act_idx": 1,
+          "beat_idx": 1,
+          "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+          "beat_details": "- OBJECTIVE: Ilya seeks sanctuary in the obsessive precision of her ticket booth ledger to numb herself against the biting wind and past failures.\n- FRICTION: A sudden, unnatural fog bank rolls in off the ocean, choking the harbour lights and disrupting the precise schedule she enforces.\n- SHIFT: The visibility drops to zero and the harbour descends into confusion, THEREFORE the fragile peace of the shift breaks when the signal operator collapses mid-task.",
+          "cue": {
+            "OBJECTIVE": "Ilya seeks sanctuary in the obsessive precision of her ticket booth ledger to numb herself against the biting wind and past failures.",
+            "FRICTION": "A sudden, unnatural fog bank rolls in off the ocean, choking the harbour lights and disrupting the precise schedule she enforces.",
+            "SHIFT": "The visibility drops to zero and the harbour descends into confusion, THEREFORE the fragile peace of the shift breaks when the signal operator collapses mid-task."
+          },
+          "events": [
+            {
+              "event_id": "event_01_01_01",
+              "act_idx": 1,
+              "beat_idx": 1,
+              "event_idx": 1,
+              "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+              "event_details": "- WHERE: The cramped, drafty ticket booth.\n- ACTION: Ilya obsessively balances the ledger against the wall clock, refusing to acknowledge the biting wind while mentally calculating the ferry's departure time down to the second.\n- COUNTERPLAY: A sudden, unnatural fog bank rolls in off the ocean, instantly muting the harbour lights and obscuring the gangway she was monitoring.\n- CONSEQUENCE: The reliable visual order of the pier dissolves into grey uncertainty, pulling Ilya's attention away from her numbing paperwork.",
+              "cue": {
+                "WHERE": "The cramped, drafty ticket booth.",
+                "ACTION": "Ilya obsessively balances the ledger against the wall clock, refusing to acknowledge the biting wind while mentally calculating the ferry's departure time down to the second.",
+                "COUNTERPLAY": "A sudden, unnatural fog bank rolls in off the ocean, instantly muting the harbour lights and obscuring the gangway she was monitoring.",
+                "CONSEQUENCE": "The reliable visual order of the pier dissolves into grey uncertainty, pulling Ilya's attention away from her numbing paperwork."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_01_01_01_01",
+                  "leaf_index": 1,
+                  "act_idx": 1,
+                  "beat_idx": 1,
+                  "event_idx": 1,
+                  "scene_idx": 1,
+                  "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+                  "scene_details": "- FOCUS: The cramped interior of the ticket booth; extreme close-up on the ticking wall clock and Ilya's pen tip scratching the ledger, emphasizing the rhythm of competence.\n- DYNAMIC: Ilya (CHAR_01) attempts to impose rigid order on the world through obsessive calculation, using the schedule as a shield against the cold and internal guilt, while the environment abruptly counters by dissolving the visual reliability of the harbour.\n- TURN: The harbour lights are instantly swallowed by an unnatural, rolling fog bank, severing Ilya's visual line to the gangway.\n- END STATE: Ilya freezes, her hand hovering over the ledger, eyes snapped up from the numbers to stare transfixed at the wall of grey where the pier used to be.",
+                  "cue": {
+                    "FOCUS": "The cramped interior of the ticket booth; extreme close-up on the ticking wall clock and Ilya's pen tip scratching the ledger, emphasizing the rhythm of competence.",
+                    "DYNAMIC": "Ilya (CHAR_01) attempts to impose rigid order on the world through obsessive calculation, using the schedule as a shield against the cold and internal guilt, while the environment abruptly counters by dissolving the visual reliability of the harbour.",
+                    "TURN": "The harbour lights are instantly swallowed by an unnatural, rolling fog bank, severing Ilya's visual line to the gangway.",
+                    "END STATE": "Ilya freezes, her hand hovering over the ledger, eyes snapped up from the numbers to stare transfixed at the wall of grey where the pier used to be."
+                  },
+                  "present_characters": [
+                    "CHAR_01"
+                  ]
+                }
+              ]
+            },
+            {
+              "event_id": "event_01_01_02",
+              "act_idx": 1,
+              "beat_idx": 1,
+              "event_idx": 2,
+              "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+              "event_details": "- WHERE: The booth window, facing the signal tower.\n- ACTION: Ilya leans out to demand the signal operator correct the disrupted timing, her voice sharp with professional annoyance.\n- COUNTERPLAY: Through the thickening mist, the operator in the glass-walled tower clutches his chest and collapses onto the telegraph key, cutting off all communication.\n- CONSEQUENCE: The harbour descends into blind, navigational chaos, leaving Ilya alone in the booth as the only point of stability in a suddenly dangerous environment.",
+              "cue": {
+                "WHERE": "The booth window, facing the signal tower.",
+                "ACTION": "Ilya leans out to demand the signal operator correct the disrupted timing, her voice sharp with professional annoyance.",
+                "COUNTERPLAY": "Through the thickening mist, the operator in the glass-walled tower clutches his chest and collapses onto the telegraph key, cutting off all communication.",
+                "CONSEQUENCE": "The harbour descends into blind, navigational chaos, leaving Ilya alone in the booth as the only point of stability in a suddenly dangerous environment."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_01_01_02_01",
+                  "leaf_index": 2,
+                  "act_idx": 1,
+                  "beat_idx": 1,
+                  "event_idx": 2,
+                  "scene_idx": 1,
+                  "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+                  "scene_details": "- FOCUS: The view from the booth window across the wet dock; the glass-walled signal tower looming in the rolling mist, framed by the condensation on Ilya's window.\n- DYNAMIC: CHAR_01 leans aggressively into the sash, barking a precise correction about the delayed interval to CHAR_02; CHAR_02 in the distant tower convulses, clutching his chest, and slumps forward onto the apparatus, his professional rigor instantly defeated by medical failure.\n- TURN: The telegraph line goes abruptly dead silent—a stark contrast to the rhythmic ticking of the booth—as CHAR_02's body weight jams the key, creating a visual and auditory void that swallows the harbour's organization.\n- END STATE: CHAR_01 remains frozen halfway out the window, her hand gripping the frame, staring into the grey void where the signal died; she is the only fixed point in a harbor rapidly losing its structure to the fog and silence.",
+                  "cue": {
+                    "FOCUS": "The view from the booth window across the wet dock; the glass-walled signal tower looming in the rolling mist, framed by the condensation on Ilya's window.",
+                    "DYNAMIC": "CHAR_01 leans aggressively into the sash, barking a precise correction about the delayed interval to CHAR_02; CHAR_02 in the distant tower convulses, clutching his chest, and slumps forward onto the apparatus, his professional rigor instantly defeated by medical failure.",
+                    "TURN": "The telegraph line goes abruptly dead silent—a stark contrast to the rhythmic ticking of the booth—as CHAR_02's body weight jams the key, creating a visual and auditory void that swallows the harbour's organization.",
+                    "END STATE": "CHAR_01 remains frozen halfway out the window, her hand gripping the frame, staring into the grey void where the signal died; she is the only fixed point in a harbor rapidly losing its structure to the fog and silence."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "beat_id": "beat_01_02",
+          "act_idx": 1,
+          "beat_idx": 2,
+          "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+          "beat_details": "- OBJECTIVE: Captain Varen needs a competent operator to execute the dangerous manual night signals for the departing *Kett Lady*.\n- FRICTION: The medical emergency leaves a critical gap in safety protocols, and Ilya feels the pressure to step up despite a nagging headache and tremor.\n- SHIFT: Ilya volunteers to prove her unimpeachable reliability, BUT she hides her physical frailty to secure the role, unknowingly raising the stakes for the voyage.",
+          "cue": {
+            "OBJECTIVE": "Captain Varen needs a competent operator to execute the dangerous manual night signals for the departing *Kett Lady*.",
+            "FRICTION": "The medical emergency leaves a critical gap in safety protocols, and Ilya feels the pressure to step up despite a nagging headache and tremor.",
+            "SHIFT": "Ilya volunteers to prove her unimpeachable reliability, BUT she hides her physical frailty to secure the role, unknowingly raising the stakes for the voyage."
+          },
+          "events": [
+            {
+              "event_id": "event_01_02_01",
+              "act_idx": 1,
+              "beat_idx": 2,
+              "event_idx": 1,
+              "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+              "event_details": "- WHERE: The fog-blurred railing of the ticket booth.\n- ACTION: Ilya flags down Captain Varen on the bridge and volunteers to man the tower, asserting that she knows the signal code better than the unconscious man currently slumped over the key.\n- COUNTERPLAY: Varen shouts back that the current is too strong for mistakes, his skepticism visible even through the grey mist, but the ferry's horn blasts in impatient warning.\n- CONSEQUENCE: The decision is made for them; Ilya sprints toward the tower, accepting the role not out of heroism, but to restore order to the chaotic harbour.",
+              "cue": {
+                "WHERE": "The fog-blurred railing of the ticket booth.",
+                "ACTION": "Ilya flags down Captain Varen on the bridge and volunteers to man the tower, asserting that she knows the signal code better than the unconscious man currently slumped over the key.",
+                "COUNTERPLAY": "Varen shouts back that the current is too strong for mistakes, his skepticism visible even through the grey mist, but the ferry's horn blasts in impatient warning.",
+                "CONSEQUENCE": "The decision is made for them; Ilya sprints toward the tower, accepting the role not out of heroism, but to restore order to the chaotic harbour."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_01_02_01_01",
+                  "leaf_index": 3,
+                  "act_idx": 1,
+                  "beat_idx": 2,
+                  "event_idx": 1,
+                  "scene_idx": 1,
+                  "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+                  "scene_details": "- FOCUS: The fog-blurred railing of the ticket booth, looking up toward the ferry's bridge where the Captain stands silhouetted against the grey mist, the distant signal tower looming ominously in the background.\n- DYNAMIC: CHAR_01 flags down CHAR_03 on the bridge, shouting a volunteer to man the tower with a dry, factual assertion that she knows the code better than the unconscious signalman; CHAR_03 barks back a refusal, citing the lethal strength of the current and his visible skepticism of her reliability.\n- TURN: The ferry's horn blasts—a deafening, rattling sound that cuts through the mist and the argument, serving as an impatient ultimatum that renders their debate moot.\n- END STATE: The decision forced by the horn, CHAR_01 breaks from the railing and sprints toward the tower, moving with the urgent precision of a technician restoring a broken system rather than a hero charging into danger.",
+                  "cue": {
+                    "FOCUS": "The fog-blurred railing of the ticket booth, looking up toward the ferry's bridge where the Captain stands silhouetted against the grey mist, the distant signal tower looming ominously in the background.",
+                    "DYNAMIC": "CHAR_01 flags down CHAR_03 on the bridge, shouting a volunteer to man the tower with a dry, factual assertion that she knows the code better than the unconscious signalman; CHAR_03 barks back a refusal, citing the lethal strength of the current and his visible skepticism of her reliability.",
+                    "TURN": "The ferry's horn blasts—a deafening, rattling sound that cuts through the mist and the argument, serving as an impatient ultimatum that renders their debate moot.",
+                    "END STATE": "The decision forced by the horn, CHAR_01 breaks from the railing and sprints toward the tower, moving with the urgent precision of a technician restoring a broken system rather than a hero charging into danger."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_03"
+                  ]
+                }
+              ]
+            },
+            {
+              "event_id": "event_01_02_02",
+              "act_idx": 1,
+              "beat_idx": 2,
+              "event_idx": 2,
+              "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+              "event_details": "- WHERE: The operator's chair in the signal tower.\n- ACTION: Ilya slides into the seat, shoves the unconscious operator aside, and calmly begins the manual night signal sequence for the *Kett Lady*.\n- COUNTERPLAY: A sharp tremor runs through her hand, threatening to slip the lamp's shutter, so she clamps her wrist fiercely between her knees to still the movement.\n- CONSEQUENCE: The signal beam cuts steady and true through the dark, validating Ilya's competence while she privately endures the mounting pain of her condition.",
+              "cue": {
+                "WHERE": "The operator's chair in the signal tower.",
+                "ACTION": "Ilya slides into the seat, shoves the unconscious operator aside, and calmly begins the manual night signal sequence for the *Kett Lady*.",
+                "COUNTERPLAY": "A sharp tremor runs through her hand, threatening to slip the lamp's shutter, so she clamps her wrist fiercely between her knees to still the movement.",
+                "CONSEQUENCE": "The signal beam cuts steady and true through the dark, validating Ilya's competence while she privately endures the mounting pain of her condition."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_01_02_02_01",
+                  "leaf_index": 4,
+                  "act_idx": 1,
+                  "beat_idx": 2,
+                  "event_idx": 2,
+                  "scene_idx": 1,
+                  "phase": "SETUP & CATALYST: Establish dynamics and spark the central conflict. Do NOT resolve it yet.",
+                  "scene_details": "- FOCUS: The cramped, high-backed operator's chair in the signal tower, illuminated by the dull glow of the lamp apparatus and the grey reflection of the fog on the glass.\n- DYNAMIC: Ilya (CHAR_01) prioritizes the protocol over the casualty, sliding into the seat and shoving the unconscious CHAR_02 aside to execute the night sequence for the *Kett Lady*; she battles the encroaching symptoms of her condition not with panic, but with a mechanic's problem-solving focus to maintain the schedule.\n- TURN: A violent tremor jolts her hand just as she engages the shutter, threatening to send a stuttered, unreadable message; she instantly reacts by jamming her wrist between her knees, locking her arm into a rigid vice to stabilize the movement through sheer physical leverage.\n- END STATE: The signal beam cuts a sharp, unwavering path into the night, validating her competence to the harbour, while Ilya remains locked in a hunched, painful clamp, enduring the tremors in silence as the unconscious man slumps against the chair base.",
+                  "cue": {
+                    "FOCUS": "The cramped, high-backed operator's chair in the signal tower, illuminated by the dull glow of the lamp apparatus and the grey reflection of the fog on the glass.",
+                    "DYNAMIC": "Ilya (CHAR_01) prioritizes the protocol over the casualty, sliding into the seat and shoving the unconscious CHAR_02 aside to execute the night sequence for the *Kett Lady*; she battles the encroaching symptoms of her condition not with panic, but with a mechanic's problem-solving focus to maintain the schedule.",
+                    "TURN": "A violent tremor jolts her hand just as she engages the shutter, threatening to send a stuttered, unreadable message; she instantly reacts by jamming her wrist between her knees, locking her arm into a rigid vice to stabilize the movement through sheer physical leverage.",
+                    "END STATE": "The signal beam cuts a sharp, unwavering path into the night, validating her competence to the harbour, while Ilya remains locked in a hunched, painful clamp, enduring the tremors in silence as the unconscious man slumps against the chair base."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "act_idx": 2,
+      "summary": "Act 2: Alone in the cramped signal tower, Ilya battles the rising panic of the dark water and the corrosive fog, her only companions the rhythmic sweep of the lighthouse beam and her own clipped muttering of tide tables. Mid-crossing, she misreads a subtle variance in the radar returns caused by the density of the fog; rather than alerting the bridge and admitting a lapse in perception, she silently attempts to recalibrate the equipment herself. This cover-up creates a dangerous information gap: a sudden, rogue current catches the ferry, pushing it off the plotted trajectory. Ilya struggles to compensate in isolation, frantically checking her pockets and counting down the minutes, refusing to radio for help as the ship drifts perilously close to the shoals, trapped by the belief that asking for assistance is a confession of incompetence.",
+      "beats": [
+        {
+          "beat_id": "beat_02_01",
+          "act_idx": 2,
+          "beat_idx": 1,
+          "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+          "beat_details": "- OBJECTIVE: Ilya seeks to prove her absolute reliability by guiding the *Kett Lady* through the fog without a single hiccup or request for clarification.\n- FRICTION: The fog’s density causes a momentary radar anomaly that she perceives not as a weather glitch, but as a symptom of her own unworthiness.\n- SHIFT: She silently attempts to recalibrate the machine to hide her perceived error, THEREFORE blinding the bridge to the erratic returns and initiating a dangerous cover-up.",
+          "cue": {
+            "OBJECTIVE": "Ilya seeks to prove her absolute reliability by guiding the *Kett Lady* through the fog without a single hiccup or request for clarification.",
+            "FRICTION": "The fog’s density causes a momentary radar anomaly that she perceives not as a weather glitch, but as a symptom of her own unworthiness.",
+            "SHIFT": "She silently attempts to recalibrate the machine to hide her perceived error, THEREFORE blinding the bridge to the erratic returns and initiating a dangerous cover-up."
+          },
+          "events": [
+            {
+              "event_id": "event_02_01_01",
+              "act_idx": 2,
+              "beat_idx": 1,
+              "event_idx": 1,
+              "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+              "event_details": "- WHERE: The radar scope in the signal tower.\n- ACTION: Ilya watches the *Kett Lady’s* signature fragment into digital static, interpreting the interference as a symptom of her own earlier clumsiness rather than the heavy weather.\n- COUNTERPLAY: The static resolves briefly into a confusing shadow that looks dangerously like a navigational hazard, but her certainty of her own unworthiness overrides her eyes.\n- CONSEQUENCE: She dismisses the data as user error and reaches for the calibration knob, determined to present a clean picture to the bridge.",
+              "cue": {
+                "WHERE": "The radar scope in the signal tower.",
+                "ACTION": "Ilya watches the *Kett Lady’s* signature fragment into digital static, interpreting the interference as a symptom of her own earlier clumsiness rather than the heavy weather.",
+                "COUNTERPLAY": "The static resolves briefly into a confusing shadow that looks dangerously like a navigational hazard, but her certainty of her own unworthiness overrides her eyes.",
+                "CONSEQUENCE": "She dismisses the data as user error and reaches for the calibration knob, determined to present a clean picture to the bridge."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_02_01_01_01",
+                  "leaf_index": 5,
+                  "act_idx": 2,
+                  "beat_idx": 1,
+                  "event_idx": 1,
+                  "scene_idx": 1,
+                  "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+                  "scene_details": "- FOCUS: The glowing green sweep of the radar scope, where the *Kett Lady’s* stable blip disintegrates into jagged digital snow.\n- DYNAMIC: CHAR_01 observes the signal failure and immediately internalizes it as a symptom of her own physical clumsiness and unworthiness, rationalizing the interference as user error rather than environmental chaos.\n- TURN: The static resolves momentarily into a sharp, dark shadow that perfectly resembles a navigational hazard, but CHAR_01’s ingrained self-doubt overrides her eyes; she refuses to trust the data because she believes she is the flaw in the system.\n- END STATE: Dismissing the warning as a mistake she made, CHAR_01 reaches for the calibration knob to wipe the screen clean, determined to present a pristine, orderly image to the bridge.",
+                  "cue": {
+                    "FOCUS": "The glowing green sweep of the radar scope, where the *Kett Lady’s* stable blip disintegrates into jagged digital snow.",
+                    "DYNAMIC": "CHAR_01 observes the signal failure and immediately internalizes it as a symptom of her own physical clumsiness and unworthiness, rationalizing the interference as user error rather than environmental chaos.",
+                    "TURN": "The static resolves momentarily into a sharp, dark shadow that perfectly resembles a navigational hazard, but CHAR_01’s ingrained self-doubt overrides her eyes; she refuses to trust the data because she believes she is the flaw in the system.",
+                    "END STATE": "Dismissing the warning as a mistake she made, CHAR_01 reaches for the calibration knob to wipe the screen clean, determined to present a pristine, orderly image to the bridge."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            },
+            {
+              "event_id": "event_02_01_02",
+              "act_idx": 2,
+              "beat_idx": 1,
+              "event_idx": 2,
+              "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+              "event_details": "- WHERE: The signal tower's control deck.\n- ACTION: She aggressively dials down the signal gain until the screen shows only a steady, unwavering line for the ferry, manually erasing the chaotic visual \"noise.\"\n- COUNTERPLAY: The radio crackles with Varen’s relieved voice commenting on the surprisingly clear channel, unaware that the adjustment has filtered out the erratic returns of a small vessel drifting into the path.\n- CONSEQUENCE: Ilya maintains a professional silence, trapping herself in a dangerous lie where her need to appear reliable has physically blinded the navigation system.",
+              "cue": {
+                "WHERE": "The signal tower's control deck.",
+                "ACTION": "She aggressively dials down the signal gain until the screen shows only a steady, unwavering line for the ferry, manually erasing the chaotic visual \"noise.\"",
+                "COUNTERPLAY": "The radio crackles with Varen’s relieved voice commenting on the surprisingly clear channel, unaware that the adjustment has filtered out the erratic returns of a small vessel drifting into the path.",
+                "CONSEQUENCE": "Ilya maintains a professional silence, trapping herself in a dangerous lie where her need to appear reliable has physically blinded the navigation system."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_02_01_02_01",
+                  "leaf_index": 6,
+                  "act_idx": 2,
+                  "beat_idx": 1,
+                  "event_idx": 2,
+                  "scene_idx": 1,
+                  "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+                  "scene_details": "- FOCUS: A tight, claustrophobic shot of the radar scope and the signal gain knob, where the chaotic green static is manually smoothed into a steady, artificial line.\n- DYNAMIC: CHAR_01 aggressively suppresses the gain to filter out the visual \"noise\" and enforce a rigid order on the screen; the radio crackles with CHAR_03’s relieved voice praising the \"miracle of a steady signal,\" unknowingly validating the erasure of the erratic returns from a small vessel.\n- TURN: The digital snow vanishes, taking the ghost of the drifting boat with it, and replacing the danger with a terrifying, pristine silence that the Captain mistakes for safety.\n- END STATE: CHAR_01 maintains a rigid, professional silence, her hand hovering over the radio key as she traps herself in the lie, staring at the clean screen with the heavy realization that her need to appear reliable has physically blinded the system.",
+                  "cue": {
+                    "FOCUS": "A tight, claustrophobic shot of the radar scope and the signal gain knob, where the chaotic green static is manually smoothed into a steady, artificial line.",
+                    "DYNAMIC": "CHAR_01 aggressively suppresses the gain to filter out the visual \"noise\" and enforce a rigid order on the screen; the radio crackles with CHAR_03’s relieved voice praising the \"miracle of a steady signal,\" unknowingly validating the erasure of the erratic returns from a small vessel.",
+                    "TURN": "The digital snow vanishes, taking the ghost of the drifting boat with it, and replacing the danger with a terrifying, pristine silence that the Captain mistakes for safety.",
+                    "END STATE": "CHAR_01 maintains a rigid, professional silence, her hand hovering over the radio key as she traps herself in the lie, staring at the clean screen with the heavy realization that her need to appear reliable has physically blinded the system."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "beat_id": "beat_02_02",
+          "act_idx": 2,
+          "beat_idx": 2,
+          "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+          "beat_details": "- OBJECTIVE: Ilya tries to manually steer the ship clear of danger using tide tables and frantic estimation to compensate for the radio silence.\n- FRICTION: A sudden, vicious lateral current catches the ferry in the radar's dead zone, dragging it toward the shoals faster than she can calculate.\n- SHIFT: The ship drifts into perilous waters, BUT Ilya remains paralyzed by the radio, refusing to call for assistance because she views the request as a confession of inadequacy.",
+          "cue": {
+            "OBJECTIVE": "Ilya tries to manually steer the ship clear of danger using tide tables and frantic estimation to compensate for the radio silence.",
+            "FRICTION": "A sudden, vicious lateral current catches the ferry in the radar's dead zone, dragging it toward the shoals faster than she can calculate.",
+            "SHIFT": "The ship drifts into perilous waters, BUT Ilya remains paralyzed by the radio, refusing to call for assistance because she views the request as a confession of inadequacy."
+          },
+          "events": [
+            {
+              "event_id": "event_02_02_01",
+              "act_idx": 2,
+              "beat_idx": 2,
+              "event_idx": 1,
+              "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+              "event_details": "- WHERE: The signal tower's navigation console.\n- ACTION: Ilya frantically plots the ferry's position against the tide tables, calculating a hard turn to shout over the radio to compensate for the data she erased.\n- COUNTERPLAY: A sudden, vicious lateral current catches the ferry in the radar's dead zone, dragging the hull toward the shoals faster than her mental math can track.\n- CONSEQUENCE: The ship lurches into a drift that defies her predicted trajectory, rendering her calculated course correction instantly obsolete.",
+              "cue": {
+                "WHERE": "The signal tower's navigation console.",
+                "ACTION": "Ilya frantically plots the ferry's position against the tide tables, calculating a hard turn to shout over the radio to compensate for the data she erased.",
+                "COUNTERPLAY": "A sudden, vicious lateral current catches the ferry in the radar's dead zone, dragging the hull toward the shoals faster than her mental math can track.",
+                "CONSEQUENCE": "The ship lurches into a drift that defies her predicted trajectory, rendering her calculated course correction instantly obsolete."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_02_02_01_01",
+                  "leaf_index": 7,
+                  "act_idx": 2,
+                  "beat_idx": 2,
+                  "event_idx": 1,
+                  "scene_idx": 1,
+                  "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+                  "scene_details": "- FOCUS: The cluttered navigation console in the signal tower, where CHAR_01's trembling finger traces tide tables next to a radio handset and a radar screen showing an empty, deceptive sector.\n- DYNAMIC: CHAR_01 races to manually calculate a hard turn correction for the *Kett Lady* to verbally patch over the erased radar data, attempting to impose mathematical order on the chaos, but the environment counters with a savage lateral current that grabs the ferry in the radar's dead zone, accelerating the drift beyond the printed tide tables' limits.\n- TURN: The radio emits the low, groaning stress of the ferry's straining hull against the unseen current, a sonic confirmation that the physics of the water are moving faster than the numbers on the page.\n- END STATE: CHAR_01 freezes with the calculated turn on her lips, her eyes darting from the obsolete tide chart to the silent radar screen, paralyzed by the realization that her professional solution has already been rendered fiction by the shoals.",
+                  "cue": {
+                    "FOCUS": "The cluttered navigation console in the signal tower, where CHAR_01's trembling finger traces tide tables next to a radio handset and a radar screen showing an empty, deceptive sector.",
+                    "DYNAMIC": "CHAR_01 races to manually calculate a hard turn correction for the *Kett Lady* to verbally patch over the erased radar data, attempting to impose mathematical order on the chaos, but the environment counters with a savage lateral current that grabs the ferry in the radar's dead zone, accelerating the drift beyond the printed tide tables' limits.",
+                    "TURN": "The radio emits the low, groaning stress of the ferry's straining hull against the unseen current, a sonic confirmation that the physics of the water are moving faster than the numbers on the page.",
+                    "END STATE": "CHAR_01 freezes with the calculated turn on her lips, her eyes darting from the obsolete tide chart to the silent radar screen, paralyzed by the realization that her professional solution has already been rendered fiction by the shoals."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            },
+            {
+              "event_id": "event_02_02_02",
+              "act_idx": 2,
+              "beat_idx": 2,
+              "event_idx": 2,
+              "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+              "event_details": "- WHERE: The radio console.\n- ACTION: Ilya hovers her shaking hand over the transmit button to warn the bridge, realizing the ship is entering perilous waters.\n- COUNTERPLAY: The weight of her earlier deception paralyzes her, as speaking now would require admitting she filtered out the danger herself.\n- CONSEQUENCE: She chooses silence over confession, leaving the ferry to drift blindly toward the rocks rather than expose her fallibility.",
+              "cue": {
+                "WHERE": "The radio console.",
+                "ACTION": "Ilya hovers her shaking hand over the transmit button to warn the bridge, realizing the ship is entering perilous waters.",
+                "COUNTERPLAY": "The weight of her earlier deception paralyzes her, as speaking now would require admitting she filtered out the danger herself.",
+                "CONSEQUENCE": "She chooses silence over confession, leaving the ferry to drift blindly toward the rocks rather than expose her fallibility."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_02_02_02_01",
+                  "leaf_index": 8,
+                  "act_idx": 2,
+                  "beat_idx": 2,
+                  "event_idx": 2,
+                  "scene_idx": 1,
+                  "phase": "ESCALATION & COMPLICATION: Stakes rise and plans hit real friction. Avoid easy compromises.",
+                  "scene_details": "- FOCUS: The ribbed black plastic of the radio transmit button, framed in an extreme close-up that emphasizes the condensation on the microphone grille and the violent tremor in Ilya's suspended index finger.\n- DYNAMIC: CHAR_01 fights the physiological urge to key the mic and warn CHAR_03 of the shoals, but she is mentally countered by the crushing weight of her earlier deception; she realizes that sounding the alarm now requires confessing that she manually erased the danger.\n- TURN: The radio crackles with a routine, confident status query from the bridge, transforming the transmit button from a tool of salvation into a confession booth that Ilya is too proud to enter.\n- END STATE: CHAR_01 slowly retracts her shaking hand and drapes it over the cold metal edge of the console, choosing the terrifying comfort of a maintained lie over the messy redemption of admitting a mistake, leaving the ferry to drift blindly toward the rocks.",
+                  "cue": {
+                    "FOCUS": "The ribbed black plastic of the radio transmit button, framed in an extreme close-up that emphasizes the condensation on the microphone grille and the violent tremor in Ilya's suspended index finger.",
+                    "DYNAMIC": "CHAR_01 fights the physiological urge to key the mic and warn CHAR_03 of the shoals, but she is mentally countered by the crushing weight of her earlier deception; she realizes that sounding the alarm now requires confessing that she manually erased the danger.",
+                    "TURN": "The radio crackles with a routine, confident status query from the bridge, transforming the transmit button from a tool of salvation into a confession booth that Ilya is too proud to enter.",
+                    "END STATE": "CHAR_01 slowly retracts her shaking hand and drapes it over the cold metal edge of the console, choosing the terrifying comfort of a maintained lie over the messy redemption of admitting a mistake, leaving the ferry to drift blindly toward the rocks."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "act_idx": 3,
+      "summary": "Act 3: The *Kett Lady* approaches the jagged breakwater of Kett Island, the most perilous point of the voyage, where the hidden error in Ilya's calculations becomes a lethal reality. Facing the imminent catastrophe of the ship running aground, Ilya's obsession with perfection finally fractures under the weight of her responsibility. She breaks her silence on the radio, her voice stripped of dry wit as she admits her mistake and provides the corrected manual bearing. Captain Varen executes a violent course correction, bringing the ferry within feet of the rocks before sliding into the calm of the harbour. In the silent aftermath, as the engines cut, Ilya sits in the dark, accepting that true reliability requires communication; she signs the logbook with a shaky hand, her redemption earned not through infallibility, but through the courage to trust the crew with her fallibility.",
+      "beats": [
+        {
+          "beat_id": "beat_03_01",
+          "act_idx": 3,
+          "beat_idx": 1,
+          "phase": "CLIMAX: Force opposing forces into their decisive turning point.",
+          "beat_details": "- OBJECTIVE: Ilya attempts to conceal the growing discrepancy in her navigation data as the ferry approaches the lethal breakwater of Kett Island.\n- FRICTION: The hidden calculation error manifests as the ship drifts toward the shoals, forcing her to confront the physical reality of her mistake.\n- SHIFT: The imminent grounding shatters her facade of competence, BUT she realizes that saving the ship requires the one thing she has withheld: the truth.",
+          "cue": {
+            "OBJECTIVE": "Ilya attempts to conceal the growing discrepancy in her navigation data as the ferry approaches the lethal breakwater of Kett Island.",
+            "FRICTION": "The hidden calculation error manifests as the ship drifts toward the shoals, forcing her to confront the physical reality of her mistake.",
+            "SHIFT": "The imminent grounding shatters her facade of competence, BUT she realizes that saving the ship requires the one thing she has withheld: the truth."
+          },
+          "events": [
+            {
+              "event_id": "event_03_01_01",
+              "act_idx": 3,
+              "beat_idx": 1,
+              "event_idx": 1,
+              "phase": "CLIMAX: Force opposing forces into their decisive turning point.",
+              "event_details": "- WHERE: The signal tower's rain-streaked window, overlooking the dark channel.\n- ACTION: Ilya attempts to manually guide the ferry past the shoals using only the timing of the signal lamp and her mental ledger, refusing to look at the radar screen she knows is lying.\n- COUNTERPLAY: The *Kett Lady*’s horn blares a deafening warning from dangerously close range, accompanied by the grinding vibration of the hull brushing the outer shoals.\n- CONSEQUENCE: The physical sensation of the near-miss forces Ilya to acknowledge that her professional competence has been overwhelmed by the reality of her error.",
+              "cue": {
+                "WHERE": "The signal tower's rain-streaked window, overlooking the dark channel.",
+                "ACTION": "Ilya attempts to manually guide the ferry past the shoals using only the timing of the signal lamp and her mental ledger, refusing to look at the radar screen she knows is lying.",
+                "COUNTERPLAY": "The *Kett Lady*’s horn blares a deafening warning from dangerously close range, accompanied by the grinding vibration of the hull brushing the outer shoals.",
+                "CONSEQUENCE": "The physical sensation of the near-miss forces Ilya to acknowledge that her professional competence has been overwhelmed by the reality of her error."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_03_01_01_01",
+                  "leaf_index": 9,
+                  "act_idx": 3,
+                  "beat_idx": 1,
+                  "event_idx": 1,
+                  "scene_idx": 1,
+                  "phase": "CLIMAX: Force opposing forces into their decisive turning point.",
+                  "scene_details": "- FOCUS: The rain-streaked window of the signal tower, framing the void of the channel and the rhythmic shutter of the signal lamp in the foreground.\n- DYNAMIC: CHAR_01 attempts to manually vector the *Kett Lady* using the rigid cadence of the signal lamp and her internal mental ledger, aggressively rejecting the radar as a liar to maintain a facade of professional control over the unseen danger.\n- TURN: The *Kett Lady*’s horn erupts from the darkness directly alongside the tower, a deafening physical blast accompanied by the violent shudder of the hull grinding against the outer shoals, shaking dust from the ceiling fixtures.\n- END STATE: CHAR_01 drops her head, the mental ledger collapsing as the vibration travels up her arms, leaving her gripping the edge of the console with the crushing realization that her competence is no defense against the physical reality of her error.",
+                  "cue": {
+                    "FOCUS": "The rain-streaked window of the signal tower, framing the void of the channel and the rhythmic shutter of the signal lamp in the foreground.",
+                    "DYNAMIC": "CHAR_01 attempts to manually vector the *Kett Lady* using the rigid cadence of the signal lamp and her internal mental ledger, aggressively rejecting the radar as a liar to maintain a facade of professional control over the unseen danger.",
+                    "TURN": "The *Kett Lady*’s horn erupts from the darkness directly alongside the tower, a deafening physical blast accompanied by the violent shudder of the hull grinding against the outer shoals, shaking dust from the ceiling fixtures.",
+                    "END STATE": "CHAR_01 drops her head, the mental ledger collapsing as the vibration travels up her arms, leaving her gripping the edge of the console with the crushing realization that her competence is no defense against the physical reality of her error."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_02"
+                  ]
+                }
+              ]
+            },
+            {
+              "event_id": "event_03_01_02",
+              "act_idx": 3,
+              "beat_idx": 1,
+              "event_idx": 2,
+              "phase": "CLIMAX: Force opposing forces into their decisive turning point.",
+              "event_details": "- WHERE: The radio console, bathed in the flashing red of the emergency beacon.\n- ACTION: Ilya keys the microphone and discards the technical jargon, admitting the navigational data is corrupt and shouting a desperate, uncalculated order for the Captain to turn immediately.\n- COUNTERPLAY: Varen’s voice returns, stripped of sarcasm, asking only for a confirmation of what she sees rather than what she has calculated, forcing her to rely on her eyes.\n- CONSEQUENCE: The professional facade dissolves completely, transferring the ship's survival from a system of calculations to a fragile act of interpersonal trust.",
+              "cue": {
+                "WHERE": "The radio console, bathed in the flashing red of the emergency beacon.",
+                "ACTION": "Ilya keys the microphone and discards the technical jargon, admitting the navigational data is corrupt and shouting a desperate, uncalculated order for the Captain to turn immediately.",
+                "COUNTERPLAY": "Varen’s voice returns, stripped of sarcasm, asking only for a confirmation of what she sees rather than what she has calculated, forcing her to rely on her eyes.",
+                "CONSEQUENCE": "The professional facade dissolves completely, transferring the ship's survival from a system of calculations to a fragile act of interpersonal trust."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_03_01_02_01",
+                  "leaf_index": 10,
+                  "act_idx": 3,
+                  "beat_idx": 1,
+                  "event_idx": 2,
+                  "scene_idx": 1,
+                  "phase": "CLIMAX: Force opposing forces into their decisive turning point.",
+                  "scene_details": "- FOCUS: The radio console, bathed in the violent, flashing red strobe of the emergency beacon, isolating Ilya’s face in a wash of alarm light.\n- DYNAMIC: CHAR_01 keys the microphone, shedding the protective armor of technical jargon to confess the corruption of the navigational data and shout a desperate, uncalculated order for a hard turn; CHAR_03’s voice responds over the airwaves, stripped of all sarcasm, demanding to know what CHAR_01 sees with her eyes rather than what the math dictates.\n- TURN: The interaction pivots from a technical exchange to a human one, as the Captain’s refusal to accept calculated data forces CHAR_01 to abandon the safety of her instruments and trust the raw, unfiltered input of her own senses.\n- END STATE: CHAR_01 leans rigidly into the console, her eyes locked on the darkness outside rather than the dead screens, her hand gripping the mic as she waits for the response, her professional identity stripped away to leave only a terrified, trusting human being.",
+                  "cue": {
+                    "FOCUS": "The radio console, bathed in the violent, flashing red strobe of the emergency beacon, isolating Ilya’s face in a wash of alarm light.",
+                    "DYNAMIC": "CHAR_01 keys the microphone, shedding the protective armor of technical jargon to confess the corruption of the navigational data and shout a desperate, uncalculated order for a hard turn; CHAR_03’s voice responds over the airwaves, stripped of all sarcasm, demanding to know what CHAR_01 sees with her eyes rather than what the math dictates.",
+                    "TURN": "The interaction pivots from a technical exchange to a human one, as the Captain’s refusal to accept calculated data forces CHAR_01 to abandon the safety of her instruments and trust the raw, unfiltered input of her own senses.",
+                    "END STATE": "CHAR_01 leans rigidly into the console, her eyes locked on the darkness outside rather than the dead screens, her hand gripping the mic as she waits for the response, her professional identity stripped away to leave only a terrified, trusting human being."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_03"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "beat_id": "beat_03_02",
+          "act_idx": 3,
+          "beat_idx": 2,
+          "phase": "RESOLUTION & EARNED PAYOFF: Deliver the decisive emotional conclusion matching the Tone Compass. Show the aftermath.",
+          "beat_details": "- OBJECTIVE: Ilya fights against her shame to broadcast the corrected manual bearing to Captain Varen for a violent evasive maneuver.\n- FRICTION: The ship enters the critical impact zone, and the crushing weight of responsibility threatens to keep her silent until it is too late.\n- SHIFT: She breaks her radio silence to admit her fallibility and guide the turn, THEREFORE the ferry skids safely into the harbour and Ilya earns her redemption through honesty.",
+          "cue": {
+            "OBJECTIVE": "Ilya fights against her shame to broadcast the corrected manual bearing to Captain Varen for a violent evasive maneuver.",
+            "FRICTION": "The ship enters the critical impact zone, and the crushing weight of responsibility threatens to keep her silent until it is too late.",
+            "SHIFT": "She breaks her radio silence to admit her fallibility and guide the turn, THEREFORE the ferry skids safely into the harbour and Ilya earns her redemption through honesty."
+          },
+          "events": [
+            {
+              "event_id": "event_03_02_01",
+              "act_idx": 3,
+              "beat_idx": 2,
+              "event_idx": 1,
+              "phase": "RESOLUTION & EARNED PAYOFF: Deliver the decisive emotional conclusion matching the Tone Compass. Show the aftermath.",
+              "event_details": "- WHERE: The radio console.\n- ACTION: Ilya keys the microphone, her voice steady but stripped of all professional pretense, to admit the radar is corrupted and issue a manual bearing for an immediate, violent turn.\n- COUNTERPLAY: The *Kett Lady* shudders as the bow thrusters engage, the metal of the hull screeching against the hidden shoal while the grey fog swallows the stern.\n- CONSEQUENCE: Varen barks a confirmation and executes the turn blindly, trusting Ilya's terrified honesty over the dead instruments as the ship heaves away from the impact zone.",
+              "cue": {
+                "WHERE": "The radio console.",
+                "ACTION": "Ilya keys the microphone, her voice steady but stripped of all professional pretense, to admit the radar is corrupted and issue a manual bearing for an immediate, violent turn.",
+                "COUNTERPLAY": "The *Kett Lady* shudders as the bow thrusters engage, the metal of the hull screeching against the hidden shoal while the grey fog swallows the stern.",
+                "CONSEQUENCE": "Varen barks a confirmation and executes the turn blindly, trusting Ilya's terrified honesty over the dead instruments as the ship heaves away from the impact zone."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_03_02_01_01",
+                  "leaf_index": 11,
+                  "act_idx": 3,
+                  "beat_idx": 2,
+                  "event_idx": 1,
+                  "scene_idx": 1,
+                  "phase": "RESOLUTION & EARNED PAYOFF: Deliver the decisive emotional conclusion matching the Tone Compass. Show the aftermath.",
+                  "scene_details": "- FOCUS: The radio console, framed by the condensation-drenched window, where the dead radar screen reflects CHAR_01's terrified eyes and the microphone is gripped in a white-knuckled hand.\n- DYNAMIC: CHAR_01 keys the mic, abandoning all professional jargon to confess the corrupted data and shout a desperate, manual bearing; CHAR_03’s voice instantly returns, stripped of sarcasm, barking a blind confirmation that he is executing the violent turn based solely on her word.\n- TURN: The tower shudders under the vibration of the *Kett Lady*'s thrusters, followed by the piercing screech of the ship's hull grinding against the hidden shoal—a visceral confirmation of the danger and the narrowness of the escape.\n- END STATE: CHAR_01 sags against the console, the microphone slipping from her fingers as the ship heaves away into the safety of the fog, her expression settling into a quiet, unglamorous exhaustion, finally redeemed by the simple act of being trusted to tell the truth.",
+                  "cue": {
+                    "FOCUS": "The radio console, framed by the condensation-drenched window, where the dead radar screen reflects CHAR_01's terrified eyes and the microphone is gripped in a white-knuckled hand.",
+                    "DYNAMIC": "CHAR_01 keys the mic, abandoning all professional jargon to confess the corrupted data and shout a desperate, manual bearing; CHAR_03’s voice instantly returns, stripped of sarcasm, barking a blind confirmation that he is executing the violent turn based solely on her word.",
+                    "TURN": "The tower shudders under the vibration of the *Kett Lady*'s thrusters, followed by the piercing screech of the ship's hull grinding against the hidden shoal—a visceral confirmation of the danger and the narrowness of the escape.",
+                    "END STATE": "CHAR_01 sags against the console, the microphone slipping from her fingers as the ship heaves away into the safety of the fog, her expression settling into a quiet, unglamorous exhaustion, finally redeemed by the simple act of being trusted to tell the truth."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_03"
+                  ]
+                }
+              ]
+            },
+            {
+              "event_id": "event_03_02_02",
+              "act_idx": 3,
+              "beat_idx": 2,
+              "event_idx": 2,
+              "phase": "RESOLUTION & EARNED PAYOFF: Deliver the decisive emotional conclusion matching the Tone Compass. Show the aftermath.",
+              "event_details": "- WHERE: The signal tower's observation window.\n- ACTION: Ilya watches the ferry slide through the mist and berth safely against the pier, then calmly picks up her pen to correct the arrival time in the logbook.\n- COUNTERPLAY: Varen's voice returns to the radio, dry and devoid of sentiment, noting only that the harbour master will have questions about the hull paint.\n- CONSEQUENCE: Ilya accepts the mundane reality of the damage as a fair price for the truth, finding her redemption not in forgiveness, but in the restored, fragile order of the harbour.",
+              "cue": {
+                "WHERE": "The signal tower's observation window.",
+                "ACTION": "Ilya watches the ferry slide through the mist and berth safely against the pier, then calmly picks up her pen to correct the arrival time in the logbook.",
+                "COUNTERPLAY": "Varen's voice returns to the radio, dry and devoid of sentiment, noting only that the harbour master will have questions about the hull paint.",
+                "CONSEQUENCE": "Ilya accepts the mundane reality of the damage as a fair price for the truth, finding her redemption not in forgiveness, but in the restored, fragile order of the harbour."
+              },
+              "scenes": [
+                {
+                  "scene_id": "scene_03_02_02_01",
+                  "leaf_index": 12,
+                  "act_idx": 3,
+                  "beat_idx": 2,
+                  "event_idx": 2,
+                  "scene_idx": 1,
+                  "phase": "RESOLUTION & EARNED PAYOFF: Deliver the decisive emotional conclusion matching the Tone Compass. Show the aftermath.",
+                  "scene_details": "- FOCUS: The condensation-streaked observation window of the signal tower, framing the *Kett Lady* safely docked against the misty pier; extreme close-up on the open logbook and the tip of a pen hovering over the arrival time.\n- DYNAMIC: CHAR_01 observes the successful berthing with a quiet, clinical detachment, channeling her lingering adrenaline into the precise correction of the ledger; CHAR_03’s voice crackles over the radio, bone-dry and devoid of sentiment, reporting the grounding damage as a bureaucratic nuisance regarding the hull paint.\n- TURN: The mundane complaint about the paint reframes the near-catastrophe not as a heroic victory, but as a gritty transaction where truth was exchanged for scrapes, anchoring the redemption in the unglamorous reality of a damaged but intact system.\n- END STATE: CHAR_01 writes the correct time in the logbook with a steady hand, accepting the scuffed hull as a fair price for her competence, and finds a quiet peace in the restored, fragile order of the harbour.",
+                  "cue": {
+                    "FOCUS": "The condensation-streaked observation window of the signal tower, framing the *Kett Lady* safely docked against the misty pier; extreme close-up on the open logbook and the tip of a pen hovering over the arrival time.",
+                    "DYNAMIC": "CHAR_01 observes the successful berthing with a quiet, clinical detachment, channeling her lingering adrenaline into the precise correction of the ledger; CHAR_03’s voice crackles over the radio, bone-dry and devoid of sentiment, reporting the grounding damage as a bureaucratic nuisance regarding the hull paint.",
+                    "TURN": "The mundane complaint about the paint reframes the near-catastrophe not as a heroic victory, but as a gritty transaction where truth was exchanged for scrapes, anchoring the redemption in the unglamorous reality of a damaged but intact system.",
+                    "END STATE": "CHAR_01 writes the correct time in the logbook with a steady hand, accepting the scuffed hull as a fair price for her competence, and finds a quiet peace in the restored, fragile order of the harbour."
+                  },
+                  "present_characters": [
+                    "CHAR_01",
+                    "CHAR_03"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "branches": {
+    "acts": 3,
+    "beats_per_act": 2,
+    "events_per_beat": 2,
+    "scenes_per_event": 1
+  }
+}
