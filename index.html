@@ -39,6 +39,10 @@
   #status { color:#c99b5f; font-style:italic; min-height:1.2em; margin:10px 0; font-size:14px; }
   #status.error { color:#ffb4a2; font-style:normal; white-space:pre-wrap; background:#3a1710;
     border:1px solid #8a3527; border-radius:8px; padding:10px 12px; }
+  #thinkingPanel { background:#171310; border:1px dashed #4a3826; border-radius:8px; padding:8px 12px; margin:10px 0; }
+  #thinkingPanel summary { font-size:12px; letter-spacing:1px; text-transform:uppercase; color:#c99b5f; cursor:pointer; }
+  #thinkingText { margin:8px 0 2px; font-family:ui-monospace, Consolas, monospace; font-size:12px; line-height:1.5;
+    color:#a89880; white-space:pre-wrap; max-height:220px; overflow:auto; }
   .progress { height:8px; background:#2e241a; border-radius:99px; overflow:hidden; margin:14px 0; }
   .progress > div { height:100%; background:#c99b5f; width:0%; transition: width .4s ease; }
   #dayList { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap:6px; margin-top:10px; }
@@ -123,6 +127,10 @@
     <h2 id="stageTitle">Pick a story above</h2>
     <div class="chips" id="stageChips"></div>
     <div id="prose"><span class="placeholder">The sample story (<code>stories/sample_first_month.json</code>) works with no AI at all. Turn narration on and give the server a model and each turn gets written live.</span></div>
+    <details id="thinkingPanel" hidden>
+      <summary>Model thinking (live)</summary>
+      <pre id="thinkingText"></pre>
+    </details>
     <div id="status"></div>
   </section>
 
@@ -132,7 +140,8 @@
     </label>
     <div class="row">
       <button id="nextBtn" type="button" disabled>Begin Day 1</button>
-      <button id="restartBtn" class="secondary" type="button" disabled>Restart</button>
+      <button id="regenBtn" class="secondary" type="button" disabled>↻ Regenerate scene</button>
+      <button id="restartBtn" class="secondary" type="button" disabled>Restart story (Turn 1)</button>
       <span class="hint" id="dayCounter"></span>
     </div>
   </div>
@@ -186,6 +195,20 @@ async function streamPost(url, payload, onEvent) {
 }
 
 // --- story loading -----------------------------------------------------------
+function showThinking(t) {
+  const panel = $("thinkingPanel"), tx = $("thinkingText");
+  if (!panel || !tx || !t) return;
+  panel.hidden = false;
+  panel.open = true;
+  tx.textContent = (tx.textContent + t).slice(-12000);
+  tx.scrollTop = tx.scrollHeight;
+}
+
+function resetThinking() {
+  const panel = $("thinkingPanel");
+  if (panel) { panel.hidden = true; panel.open = false; $("thinkingText").textContent = ""; }
+}
+
 function flattenTree(data) {
   const castById = {};
   (data.cast || []).forEach(c => { castById[c.char_id] = c.name; });
@@ -263,6 +286,7 @@ async function loadStory(file) {
   $("nextBtn").disabled = !STORY.events.length;
   $("nextBtn").textContent = "Begin Turn 1";
   $("restartBtn").disabled = true;
+  $("regenBtn").disabled = true;
   $("dayCounter").textContent = STORY.events.length ? `0 / ${STORY.events.length} turns read` : "";
   renderChrome();
   renderDayList();
@@ -323,6 +347,7 @@ async function renderDay(i) {
   if (!s) return;
   started = true; narrating = true;
   $("restartBtn").disabled = false;
+  $("regenBtn").disabled = true;
   $("nextBtn").disabled = true;
   $("directionInput").disabled = true;
   $("dayCounter").textContent = `${s.turn} / ${STORY.events.length} turns read`;
@@ -330,6 +355,7 @@ async function renderDay(i) {
   const proseEl = $("prose");
   proseEl.textContent = "";
   $("status").textContent = "Writing today…";
+  resetThinking();
 
   const fallback = s.fallback || ((s.story || []).join("\n\n")) || s.desc || "";
   const direction = $("directionInput").value.trim();
@@ -347,10 +373,10 @@ async function renderDay(i) {
       let streamed = "";
       await streamPost("/render-scene-stream", {
         tree: STORY_RAW, leaf_index: idx,
-        recent_prose: proseHistory.slice(-2),
+        recent_prose: proseHistory.slice(0, idx).slice(-2),
         direction, fallback,
       }, (ev) => {
-        if (ev.thinking) $("status").textContent = "The model is thinking…";
+        if (ev.thinking) { $("status").textContent = "The model is thinking…"; showThinking(ev.thinking); }
         else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
         else if (ev.done) {
           finalText = ev.text || streamed || fallback;
@@ -367,10 +393,10 @@ async function renderDay(i) {
       let streamed = "";
       await streamPost("/narrate-stream", {
         story: STORY, turn: s.turn,
-        recent_prose: proseHistory.slice(-2),
+        recent_prose: proseHistory.slice(0, idx).slice(-2),
         direction,
       }, (ev) => {
-        if (ev.thinking) $("status").textContent = "The model is thinking…";
+        if (ev.thinking) { $("status").textContent = "The model is thinking…"; showThinking(ev.thinking); }
         else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
         else if (ev.done) finalText = ev.text || streamed;
         else if (ev.error) { finalText = ev.text || fallback; renderError = ev.error; }
@@ -392,9 +418,12 @@ async function renderDay(i) {
   } else {
     $("status").textContent = "";
     $("status").classList.remove("error");
+    const tp = $("thinkingPanel");
+    if (tp) tp.open = false;  // keep the transcript available, collapsed
   }
   narrating = false;
   $("nextBtn").disabled = false;
+  $("regenBtn").disabled = false;
   $("nextBtn").textContent = (idx >= STORY.events.length - 1) ? "The End — Restart" : `Next: Turn ${STORY.events[idx + 1].turn}`;
   renderChrome();
 }
@@ -407,6 +436,7 @@ $("nextBtn").onclick = () => {
   renderDay(idx);
 };
 $("restartBtn").onclick = () => { if (STORY && !narrating) loadStory(currentFile); };
+$("regenBtn").onclick = () => { if (STORY && started && !narrating) renderDay(idx); };
 $("storySelect").onchange = () => { if ($("storySelect").value) loadStory($("storySelect").value); };
 $("reloadBtn").onclick = () => loadStoryList(currentFile);
 
