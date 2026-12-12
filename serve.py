@@ -318,6 +318,90 @@ def _render_scene(payload: dict) -> str:
     return clean_narration(reply, fallback)
 
 
+def _is_meta_preamble(text: str) -> bool:
+    head = (text or "").strip().lower()[:240]
+    return head.startswith(("we need to", "i need to", "let me", "okay, we need"))
+
+
+def _render_attempt_ok(text: str, cue: str):
+    """(ok, reason) for one full-story render attempt. A reply only counts
+    if it is real prose: non-empty, not the cue-sheet fallback, not a
+    meta-planning preamble, and not a fragment."""
+    t = (text or "").strip()
+    if not t:
+        return False, "empty reply (no visible prose)"
+    if cue and t == cue.strip():
+        return False, "fallback cue sheet only"
+    if _is_meta_preamble(t):
+        return False, "meta-planning preamble instead of prose"
+    if len(t) < 200:
+        return False, f"reply too short ({len(t)} chars)"
+    return True, ""
+
+
+def _render_all(payload: dict, emit=None):
+    """Render every leaf sequentially with a retry gate: a scene that
+    fails keeps being retried in place (up to max_attempts); if it never
+    produces real prose the run STOPS there instead of advancing.
+    Returns (texts, stopped_at_or_None, last_error). Emits SSE-shaped
+    event dicts through emit() when given."""
+    def send(obj):
+        if emit is not None:
+            emit(obj)
+
+    tree = from_dict(SceneTree, payload["tree"])
+    leaves = _tree_leaves(tree)
+    if not leaves:
+        raise ValueError("scene tree has no scenes")
+    try:
+        max_attempts = max(1, min(5, int(payload.get("max_attempts") or 3)))
+    except (TypeError, ValueError):
+        max_attempts = 3
+    results: list[str] = []
+    recent: list[str] = []
+    for idx, scene in enumerate(leaves):
+        prompt, cue = _build_render_prompt(
+            {"tree": payload["tree"], "leaf_index": idx, "recent_prose": recent[-2:]})
+        send({"scene_start": True, "leaf_index": idx, "total": len(leaves),
+              "scene_id": scene.scene_id})
+        text = ""
+        reason = ""
+        for attempt in range(1, max_attempts + 1):
+            send({"attempt": attempt, "leaf_index": idx})
+            buf = ""
+            reasoning_chars = [0]
+
+            def _on_reasoning(t, _idx=idx):
+                reasoning_chars[0] += len(t)
+                send({"thinking": t, "leaf_index": _idx})
+
+            try:
+                with _LLM_LOCK:
+                    for chunk in LLM.stream_send(prompt, on_reasoning=_on_reasoning):
+                        buf += chunk
+                        send({"text": chunk, "leaf_index": idx})
+            except Exception as e:
+                reason = str(e)
+                buf = ""
+            if not reason or buf.strip():
+                ok, why = _render_attempt_ok(buf, cue)
+                if not why and reasoning_chars[0] and not buf.strip():
+                    why = f"reasoning consumed the entire completion budget ({reasoning_chars[0]} thinking chars)"
+                reason = why
+                if ok:
+                    text = clean_narration(buf, cue).strip()
+                    send({"scene_done": True, "leaf_index": idx, "attempt": attempt,
+                          "chars": len(text)})
+                    break
+            send({"attempt_failed": True, "leaf_index": idx, "attempt": attempt,
+                  "error": reason})
+        if not text:
+            return results, idx, reason
+        results.append(text)
+        recent.append(text)
+    return results, None, ""
+
+
 class Handler(BaseHTTPRequestHandler):
     wbufsize = 0
 
@@ -417,6 +501,57 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 break
 
+    def _render_all_stream(self, payload):
+        """SSE full-story render test: every scene sequentially, retry-gated."""
+        try:
+            tree = from_dict(SceneTree, payload["tree"])
+            leaves = _tree_leaves(tree)
+            if not leaves:
+                raise ValueError("scene tree has no scenes")
+        except Exception as e:
+            self._json(400, {"error": str(e)})
+            return
+        self._sse_start()
+
+        def push(obj):
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+            self.wfile.flush()
+
+        events_q: queue.Queue = queue.Queue()
+
+        def worker():
+            try:
+                results, stopped, err = _render_all(payload, emit=events_q.put)
+                stem = Path(str(payload.get("file") or "story")).stem or "story"
+                lines = [f"# {payload['tree'].get('title') or stem} — full render", "",
+                         f"Provider: {_provider_label()} | rendered {len(results)}/{len(leaves)} scenes", ""]
+                for i, text in enumerate(results):
+                    lines += [f"## Scene {i + 1} — {leaves[i].scene_id}", "", text, ""]
+                if stopped is not None:
+                    lines += [f"## Scene {stopped + 1} — FAILED (run stopped here)",
+                              "", f"Last failure: {err}", ""]
+                out_file = STORIES_DIR / f"{stem}_fullrender.md"
+                STORIES_DIR.mkdir(parents=True, exist_ok=True)
+                out_file.write_text("\n".join(lines), encoding="utf-8")
+                events_q.put({"done": True, "complete": stopped is None,
+                              "stopped_at": stopped, "error": err,
+                              "rendered_count": len(results), "total": len(leaves),
+                              "file": out_file.name})
+            except Exception as e:
+                events_q.put({"done": True, "complete": False, "error": str(e)})
+            finally:
+                events_q.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
+        while True:
+            item = events_q.get()
+            if item is None:
+                break
+            try:
+                push(item)
+            except (BrokenPipeError, ConnectionResetError):
+                break
+
     def _build_stream(self, payload):
         try:
             text, request, title, cfg, file_name = _prepare_build(payload)
@@ -484,7 +619,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
-        allowed = ("/narrate", "/narrate-stream", "/render-scene", "/render-scene-stream", "/config", "/story-save",
+        allowed = ("/narrate", "/narrate-stream", "/render-scene", "/render-scene-stream", "/render-all-stream", "/config", "/story-save",
                    "/story-delete", "/build-story", "/build-story-stream")
         if self.path not in allowed:
             self._send(404, b"not found", "text/plain")
@@ -520,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
                                       "rendered": False, "error": str(e)})
             elif self.path == "/render-scene-stream":
                 self._render_scene_stream(payload)
+            elif self.path == "/render-all-stream":
+                self._render_all_stream(payload)
             elif self.path == "/narrate-stream":
                 self._narrate_stream(payload)
             else:

@@ -232,6 +232,57 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(serve._prose_stream_prefix('{"prose": "x\\u00e9y"}'), "xéy")
         self.assertEqual(serve._prose_stream_prefix('{"other": 1}'), "")
 
+    def _load_tree(self):
+        root = Path(__file__).resolve().parent.parent
+        return json.loads((root / "stories" / "scene_tree_glm47.json").read_text(encoding="utf-8"))
+
+    def test_render_all_succeeds_all_scenes(self):
+        import serve
+        tree = self._load_tree()
+        prose = ("The fog sat low on the harbour while Ilya watched the signal light. " * 5)
+
+        class FakeLLM:
+            calls = 0
+            def stream_send(self, prompt, on_reasoning=None):
+                FakeLLM.calls += 1
+                if on_reasoning:
+                    on_reasoning("thinking…")
+                yield prose
+        old = serve.LLM
+        serve.LLM = FakeLLM()
+        try:
+            results, stopped, err = serve._render_all({"tree": tree})
+        finally:
+            serve.LLM = old
+        self.assertIsNone(stopped)
+        self.assertEqual(len(results), 12)
+        self.assertEqual(FakeLLM.calls, 12)
+
+    def test_render_all_stops_at_scene1_after_retries(self):
+        import serve
+        tree = self._load_tree()
+
+        class FakeLLM:
+            calls = 0
+            def stream_send(self, prompt, on_reasoning=None):
+                FakeLLM.calls += 1
+                if on_reasoning:
+                    on_reasoning("thinking for a long time…")
+                return
+                yield
+        old = serve.LLM
+        serve.LLM = FakeLLM()
+        events = []
+        try:
+            results, stopped, err = serve._render_all({"tree": tree, "max_attempts": 3},
+                                                      emit=events.append)
+        finally:
+            serve.LLM = old
+        self.assertEqual(results, [])
+        self.assertEqual(stopped, 0)
+        self.assertEqual(FakeLLM.calls, 3)  # retried scene 1 only; never advanced
+        self.assertTrue(any(e.get("attempt_failed") for e in events))
+
     def test_render_scene_uses_prose_prompt(self):
         import serve
         root = Path(__file__).resolve().parent.parent

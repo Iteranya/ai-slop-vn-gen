@@ -40,6 +40,7 @@
   #status.error { color:#ffb4a2; font-style:normal; white-space:pre-wrap; background:#3a1710;
     border:1px solid #8a3527; border-radius:8px; padding:10px 12px; }
   #thinkingPanel { background:#171310; border:1px dashed #4a3826; border-radius:8px; padding:8px 12px; margin:10px 0; }
+  .full-scene { white-space:pre-wrap; margin:4px 0 18px; }
   #thinkingPanel summary { font-size:12px; letter-spacing:1px; text-transform:uppercase; color:#c99b5f; cursor:pointer; }
   #thinkingText { margin:8px 0 2px; font-family:ui-monospace, Consolas, monospace; font-size:12px; line-height:1.5;
     color:#a89880; white-space:pre-wrap; max-height:220px; overflow:auto; }
@@ -162,10 +163,17 @@
     <div class="row">
       <button id="nextBtn" type="button" disabled>Begin Day 1</button>
       <button id="regenBtn" class="secondary" type="button" disabled>↻ Regenerate scene</button>
+      <button id="fullRenderBtn" class="secondary" type="button" disabled title="Render every scene sequentially. A scene with no real prose is retried in place; after 3 failed attempts the run stops instead of advancing.">▶ Render full story (test)</button>
       <button id="restartBtn" class="secondary" type="button" disabled>Restart story (Turn 1)</button>
       <span class="hint" id="dayCounter"></span>
     </div>
   </div>
+
+  <details id="fullRenderPanel" hidden>
+    <summary>Full render test</summary>
+    <div id="fullRenderStatus" class="hint"></div>
+    <div id="fullRenderOut"></div>
+  </details>
 
   <details>
     <summary>All turns</summary>
@@ -306,6 +314,7 @@ async function loadStory(file) {
   $("deleteBtn").dataset.armed = "";
   $("nextBtn").disabled = !STORY.events.length;
   $("nextBtn").textContent = "Begin Turn 1";
+  $("fullRenderBtn").disabled = !(STORY._isTree && STORY.events.length);  // scene-tree stories only
   $("restartBtn").disabled = true;
   $("regenBtn").disabled = true;
   $("dayCounter").textContent = STORY.events.length ? `0 / ${STORY.events.length} turns read` : "";
@@ -457,6 +466,57 @@ $("nextBtn").onclick = () => {
   renderDay(idx);
 };
 $("restartBtn").onclick = () => { if (STORY && !narrating) loadStory(currentFile); };
+
+// --- full render test: every scene, sequential, retry-gated ------------------
+let fullRendering = false;
+$("fullRenderBtn").onclick = async () => {
+  if (fullRendering || narrating || !STORY || !STORY._isTree || !STORY_RAW) return;
+  fullRendering = true;
+  const btn = $("fullRenderBtn");
+  btn.disabled = true; $("nextBtn").disabled = true; $("regenBtn").disabled = true;
+  const panel = $("fullRenderPanel"), out = $("fullRenderOut"), st = $("fullRenderStatus");
+  panel.hidden = false; panel.open = true; out.innerHTML = "";
+  st.classList.remove("error"); st.textContent = "Starting full render…";
+  const bodies = {};
+  let doneEv = null;
+  try {
+    await streamPost("/render-all-stream", {tree: STORY_RAW, file: currentFile, max_attempts: 3}, (ev) => {
+      if (ev.thinking) { showThinking(ev.thinking); st.textContent = "The model is thinking…"; }
+      else if (ev.scene_start) {
+        resetThinking();
+        const h = document.createElement("h3");
+        h.textContent = `Scene ${ev.leaf_index + 1}${ev.scene_id ? " — " + ev.scene_id : ""}`;
+        const d = document.createElement("div");
+        d.className = "full-scene";
+        out.append(h, d); bodies[ev.leaf_index] = d;
+        st.textContent = `Scene ${ev.leaf_index + 1} / ${ev.total} — rendering…`;
+      }
+      else if (ev.scene_done) { st.textContent = `Scene ${ev.leaf_index + 1} done (${ev.chars} chars, attempt ${ev.attempt}).`; }
+      else if (ev.attempt_failed) { st.textContent = `⚠️ Scene ${ev.leaf_index + 1} attempt ${ev.attempt} rejected: ${ev.error || ""} — retrying…`; }
+      else if (ev.text && !ev.done) { const d = bodies[ev.leaf_index]; if (d) d.textContent += ev.text; }
+      else if (ev.attempt != null) {
+        st.textContent = `Scene ${ev.leaf_index + 1} — attempt ${ev.attempt}…`;
+        const d = bodies[ev.leaf_index]; if (d) d.textContent = "";
+      }
+      else if (ev.done) { doneEv = ev; }
+    });
+  } catch (e) {
+    st.textContent = "⚠️ Full render failed: " + e.message;
+    st.classList.add("error");
+  }
+  if (doneEv) {
+    if (doneEv.complete) {
+      st.textContent = `✅ Full render complete: ${doneEv.rendered_count}/${doneEv.total} scenes — saved to stories/${doneEv.file}`;
+    } else {
+      st.textContent = `⛔ Stopped at scene ${(doneEv.stopped_at ?? 0) + 1} after retries: ${doneEv.error || "unknown"} — partial render saved to stories/${doneEv.file || ""}`;
+      st.classList.add("error");
+    }
+  }
+  fullRendering = false;
+  btn.disabled = !STORY._isTree;
+  $("nextBtn").disabled = !(STORY && started);
+  $("regenBtn").disabled = !(STORY && started);
+};
 $("regenBtn").onclick = () => { if (STORY && started && !narrating) renderDay(idx); };
 $("storySelect").onchange = () => { if ($("storySelect").value) loadStory($("storySelect").value); };
 $("reloadBtn").onclick = () => loadStoryList(currentFile);
