@@ -293,6 +293,8 @@ MANDATORY RULES:
 3. EARNED INTERACTION: Follow the Cue Sheet's dynamic and Story Phase. Do not force fake instant peace during escalation scenes, and do not withhold genuine warmth, humor, or relief during resolution scenes.
 4. STRICT CONTINUITY: Pick up smoothly from the end of the previous scene without repeating its lines.
 5. STRICT BOUNDARY: Dramatize ONLY this cue sheet. Stop when END STATE is reached.
+6. SPOKEN WORD: Include at least one spoken line — either a brief dialogue exchange or a short spoken monologue (a character speaking aloud, even alone or to themselves). One or two lines is enough; do not overload the scene with speech, and do not skip speech entirely. If nobody else is present, use a monologue.
+7. QUOTATION MARKS: Write all spoken dialogue and spoken monologue inside standard double quotation marks like "this". Do not use single quotes, em-dash dialogue, or indirect speech instead of quoted speech. Do not wrap the whole reply in quotes.
 
 OUTPUT FORMAT — reply with ONLY the plain prose text. No labels, no JSON, no markdown.
 """,

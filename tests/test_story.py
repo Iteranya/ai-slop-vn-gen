@@ -218,6 +218,8 @@ class ServeTests(unittest.TestCase):
             serve.LLM = old
         self.assertEqual(out, "Rendered prose with <channel> tags.")
         self.assertIn("SETUP & CATALYST", FakeLLM.prompt)
+        self.assertIn("at least one spoken line", FakeLLM.prompt)
+        self.assertIn("double quotation marks", FakeLLM.prompt)
         self.assertIn("FOCUS:", FakeLLM.prompt)
 
     def test_prepare_build_branch_config(self):
