@@ -336,26 +336,24 @@ async function renderDay(i) {
     finalText = fallback;
     $("status").textContent = "Narration off — showing today’s stored beats.";
   } else if (STORY._isTree) {
-    // Stage-3 leaf render: press button -> AI renders this scene's prose (11_prose).
+    // Stage-3 leaf render, streamed: press button -> prose tokens arrive live.
     $("status").textContent = "Rendering scene with AI…";
     try {
-      const r = await fetch("/render-scene", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tree: STORY_RAW, leaf_index: idx,
-          recent_prose: proseHistory.slice(-2),
-          direction, fallback,
-        }),
+      let streamed = "";
+      await streamPost("/render-scene-stream", {
+        tree: STORY_RAW, leaf_index: idx,
+        recent_prose: proseHistory.slice(-2),
+        direction, fallback,
+      }, (ev) => {
+        if (ev.thinking) $("status").textContent = "The model is thinking…";
+        else if (ev.text && !ev.done) { streamed += ev.text; proseEl.textContent = streamed.trimStart(); }
+        else if (ev.done) {
+          finalText = ev.text || streamed || fallback;
+          if (ev.rendered === false) $("status").textContent =
+            "AI render unavailable (" + (ev.error || "error") + ") — showing the cue sheet.";
+        }
       });
-      const d = await r.json().catch(() => ({}));
-      if (d.text) {
-        finalText = d.text;
-        if (!d.rendered) $("status").textContent =
-          "AI render unavailable (" + (d.error || "error") + ") — showing the cue sheet.";
-      } else {
-        finalText = fallback;
-      }
+      if (!finalText) finalText = streamed || fallback;
     } catch (e) {
       finalText = fallback;
       $("status").textContent = "AI render unavailable (" + e.message + ") — showing the cue sheet.";

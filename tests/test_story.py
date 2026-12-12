@@ -133,6 +133,15 @@ class RoundTripTests(unittest.TestCase):
 
 
 class ServeTests(unittest.TestCase):
+    def test_prose_stream_prefix(self):
+        import serve
+        self.assertEqual(serve._prose_stream_prefix('{"prose": "hello'), "hello")
+        self.assertEqual(serve._prose_stream_prefix('{"prose": "a\\n b'), "a\n b")
+        self.assertEqual(serve._prose_stream_prefix('{"prose": "abc\\'), "abc")
+        self.assertEqual(serve._prose_stream_prefix('{"prose": "x\\u00'), "x")
+        self.assertEqual(serve._prose_stream_prefix('{"prose": "x\\u00e9y"}'), "xéy")
+        self.assertEqual(serve._prose_stream_prefix('{"other": 1}'), "")
+
     def test_render_scene_uses_prose_prompt(self):
         import serve
         root = Path(__file__).resolve().parent.parent

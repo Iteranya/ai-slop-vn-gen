@@ -202,8 +202,54 @@ def _scene_cue_fallback(scene) -> str:
     return getattr(scene, "scene_details", "") or ""
 
 
-def _render_scene(payload: dict) -> str:
-    """Stage-3 leaf render: one scene cue sheet -> prose via 11_prose."""
+def _prose_stream_prefix(buf: str) -> str:
+    """Decodable prefix of the \"prose\" string in a partial JSON reply.
+
+    Lets the handler forward prose tokens as they arrive even though
+    prompt 11 wraps them in JSON. Incomplete trailing escapes stop the
+    prefix (they complete on the next chunk)."""
+    i = buf.find('"prose"')
+    if i < 0:
+        return ""
+    colon = buf.find(":", i)
+    if colon < 0:
+        return ""
+    q = buf.find('"', colon + 1)
+    if q < 0:
+        return ""
+    escapes = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f",
+               '"': '"', "\\": "\\", "/": "/"}
+    out: list[str] = []
+    j = q + 1
+    while j < len(buf):
+        c = buf[j]
+        if c == '"':
+            break
+        if c == "\\":
+            if j + 1 >= len(buf):
+                break
+            esc = buf[j + 1]
+            if esc == "u":
+                if j + 5 >= len(buf):
+                    break
+                try:
+                    out.append(chr(int(buf[j + 2:j + 6], 16)))
+                except ValueError:
+                    break
+                j += 6
+                continue
+            if esc not in escapes:
+                break
+            out.append(escapes[esc])
+            j += 2
+            continue
+        out.append(c)
+        j += 1
+    return "".join(out)
+
+
+def _build_render_prompt(payload: dict):
+    """(prompt, cue-sheet fallback) for one leaf of a scene tree."""
     tree = from_dict(SceneTree, payload["tree"])
     leaves = _tree_leaves(tree)
     idx = int(payload.get("leaf_index") or 0)
@@ -232,6 +278,12 @@ def _render_scene(payload: dict) -> str:
     direction = str(payload.get("direction") or "").strip()
     if direction:
         prompt += f"\nReader direction (honour it without breaking the cue sheet): {direction}"
+    return prompt, _scene_cue_fallback(scene)
+
+
+def _render_scene(payload: dict) -> str:
+    """Stage-3 leaf render: one scene cue sheet -> prose via 11_prose."""
+    prompt, fallback = _build_render_prompt(payload)
     reply = LLM.complete(prompt)
     try:
         prose = extract_json_object(reply).get("prose") or ""
@@ -240,7 +292,7 @@ def _render_scene(payload: dict) -> str:
         m = re.search(r'"prose"\s*:\s*"(.*)"\s*}\s*$', reply or "", re.S)
         if m:
             prose = m.group(1).encode().decode("unicode_escape", errors="ignore")
-    return clean_narration(prose, _scene_cue_fallback(scene))
+    return clean_narration(prose, fallback)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -288,6 +340,57 @@ class Handler(BaseHTTPRequestHandler):
             push({"done": True, "text": clean_narration("".join(chunks), fallback)})
         except Exception as e:
             push({"error": str(e), "text": fallback})
+
+    def _render_scene_stream(self, payload):
+        """SSE stage-3 render: stream prose tokens as the JSON unwraps."""
+        try:
+            prompt, fallback = _build_render_prompt(payload)
+        except Exception as e:
+            self._json(400, {"error": str(e)})
+            return
+        self._sse_start()
+
+        def push(obj):
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+            self.wfile.flush()
+
+        events_q: queue.Queue = queue.Queue()
+
+        def worker():
+            buf = ""
+            sent = ""
+            try:
+                with _LLM_LOCK:
+                    for chunk in LLM.stream_send(
+                            prompt, on_reasoning=lambda t: events_q.put({"thinking": t})):
+                        buf += chunk
+                        prefix = _prose_stream_prefix(buf)
+                        if len(prefix) > len(sent) and prefix.startswith(sent):
+                            events_q.put({"text": prefix[len(sent):]})
+                            sent = prefix
+                try:
+                    prose = extract_json_object(buf).get("prose") or sent
+                except Exception:
+                    prose = sent
+                full = clean_narration(prose, fallback)
+                if full.startswith(sent) and len(full) > len(sent):
+                    events_q.put({"text": full[len(sent):]})
+                events_q.put({"done": True, "rendered": True, "text": full})
+            except Exception as e:
+                events_q.put({"done": True, "rendered": False,
+                              "error": str(e), "text": fallback})
+            finally:
+                events_q.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
+        while True:
+            item = events_q.get()
+            if item is None:
+                break
+            try:
+                push(item)
+            except (BrokenPipeError, ConnectionResetError):
+                break
 
     def _build_stream(self, payload):
         try:
@@ -356,7 +459,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
-        allowed = ("/narrate", "/narrate-stream", "/render-scene", "/config", "/story-save",
+        allowed = ("/narrate", "/narrate-stream", "/render-scene", "/render-scene-stream", "/config", "/story-save",
                    "/story-delete", "/build-story", "/build-story-stream")
         if self.path not in allowed:
             self._send(404, b"not found", "text/plain")
@@ -390,6 +493,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     self._json(200, {"text": str(payload.get("fallback") or ""),
                                       "rendered": False, "error": str(e)})
+            elif self.path == "/render-scene-stream":
+                self._render_scene_stream(payload)
             elif self.path == "/narrate-stream":
                 self._narrate_stream(payload)
             else:
