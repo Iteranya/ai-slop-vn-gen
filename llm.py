@@ -111,7 +111,8 @@ class OpenAICompatibleLLM:
 
     def __init__(self, base_url="", api_key="", model="", temperature=0.7,
                  timeout=None, max_tokens=None,
-                 reasoning_effort=None, reasoning_max_tokens=None):
+                 reasoning_effort=None, reasoning_max_tokens=None,
+                 prose_json=None):
         self.base_url = normalize_base_url(base_url or os.environ.get("OPENAI_BASE_URL", ""))
         if api_key:
             self.api_key = api_key
@@ -143,6 +144,15 @@ class OpenAICompatibleLLM:
             # (docs-recommended alternative to a giant max_completion_tokens).
             # Override via OPENROUTER_REASONING_EFFORT / _MAX_TOKENS env.
             self.reasoning_effort = "minimal"
+        # Prose-as-JSON rendering (stage-3): forcing the model to put the
+        # scene inside {"prose": "..."} suppresses preamble/overthinking
+        # leaks on tiny models. Toggleable live via /config; env
+        # OPENAI_PROSE_JSON=0/false disables the default-on behaviour.
+        if prose_json is None:
+            _env_pj = os.environ.get("OPENAI_PROSE_JSON")
+            self.prose_json = _env_pj is None or _env_pj.strip().lower() not in ("0", "false", "no", "off")
+        else:
+            self.prose_json = bool(prose_json)
 
     def _payload(self, prompt, stream=False):
         payload = {

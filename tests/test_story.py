@@ -189,19 +189,21 @@ class OpenRouterCompatTests(unittest.TestCase):
     def test_apply_config_full_ai_channel(self):
         import serve
         attrs = ("base_url", "model", "timeout", "temperature", "max_tokens",
-                 "reasoning_effort", "reasoning_max_tokens", "api_key")
+                 "reasoning_effort", "reasoning_max_tokens", "api_key", "prose_json")
         old = {a: getattr(serve.LLM, a) for a in attrs}
         try:
             cfg = serve._apply_config({
                 "base_url": "https://openrouter.ai/api/v1",
                 "model": "liquid/lfm-3-1.7b:free", "api_key": None,
                 "timeout": None, "temperature": 0.9, "max_tokens": 200000,
-                "reasoning_effort": "minimal", "reasoning_max_tokens": 2048})
+                "reasoning_effort": "minimal", "reasoning_max_tokens": 2048,
+                "prose_json": True})
             self.assertEqual(cfg["max_tokens"], 200000)
             self.assertEqual(cfg["reasoning_effort"], "minimal")
             self.assertEqual(cfg["reasoning_max_tokens"], 2048)
             self.assertEqual(cfg["temperature"], 0.9)
             self.assertIsNone(cfg["timeout"])
+            self.assertTrue(cfg["prose_json"])
             payload = serve.LLM._payload("hi")
             self.assertEqual(payload["max_completion_tokens"], 200000)
             self.assertEqual(payload["reasoning"]["max_tokens"], 2048)
@@ -244,12 +246,13 @@ class ServeTests(unittest.TestCase):
         class FakeLLM:
             calls = 0
             prompts = []
+            prose_json = True
             def stream_send(self, prompt, on_reasoning=None):
                 FakeLLM.calls += 1
                 FakeLLM.prompts.append(prompt)
                 if on_reasoning:
                     on_reasoning("thinking…")
-                yield prose
+                yield json.dumps({"prose": prose})
         old = serve.LLM
         serve.LLM = FakeLLM()
         try:
@@ -261,6 +264,8 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(FakeLLM.calls, 12)
         self.assertTrue(all("Reader direction (honour it without breaking the cue sheet): keep it quiet" in p
                             for p in FakeLLM.prompts))
+        self.assertTrue(all("ONLY a JSON object" in p for p in FakeLLM.prompts))
+        self.assertTrue(all(r == prose.strip() for r in results))
 
     def test_render_all_stops_at_scene1_after_retries(self):
         import serve
@@ -286,6 +291,26 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(stopped, 0)
         self.assertEqual(FakeLLM.calls, 3)  # retried scene 1 only; never advanced
         self.assertTrue(any(e.get("attempt_failed") for e in events))
+
+    def test_render_scene_json_mode_unwraps_prose(self):
+        import serve
+        tree = self._load_tree()
+
+        class FakeLLM:
+            prose_json = True
+            prompt = ""
+            def complete(self, prompt):
+                FakeLLM.prompt = prompt
+                return json.dumps({"prose": 'Rendered. "Fog," she said.'})
+        old = serve.LLM
+        serve.LLM = FakeLLM()
+        try:
+            out = serve._render_scene({"tree": tree, "leaf_index": 0, "recent_prose": []})
+        finally:
+            serve.LLM = old
+        self.assertEqual(out, 'Rendered. "Fog," she said.')
+        self.assertIn("ONLY a JSON object", FakeLLM.prompt)
+        self.assertIn("at least one spoken line", FakeLLM.prompt)
 
     def test_render_scene_uses_prose_prompt(self):
         import serve

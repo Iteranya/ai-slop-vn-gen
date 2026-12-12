@@ -48,7 +48,8 @@ def _config_dict() -> dict:
             "temperature": LLM.temperature,
             "max_tokens": LLM.max_tokens,
             "reasoning_effort": LLM.reasoning_effort,
-            "reasoning_max_tokens": LLM.reasoning_max_tokens}
+            "reasoning_max_tokens": LLM.reasoning_max_tokens,
+            "prose_json": bool(getattr(LLM, "prose_json", False))}
 
 
 def _opt_int(payload: dict, key: str):
@@ -97,6 +98,8 @@ def _apply_config(payload: dict) -> dict:
             LLM.reasoning_effort = (payload.get("reasoning_effort") or "").strip() or None
         if "reasoning_max_tokens" in payload:
             LLM.reasoning_max_tokens = _opt_int(payload, "reasoning_max_tokens") or None
+        if "prose_json" in payload:
+            LLM.prose_json = bool(payload.get("prose_json"))
     return _config_dict()
 
 
@@ -306,15 +309,35 @@ def _build_render_prompt(payload: dict):
         scene_details=scene.scene_details or "",
     )
     direction = str(payload.get("direction") or "").strip()
+    if _prose_json_enabled():
+        plain_line = "OUTPUT FORMAT — reply with ONLY the plain prose text. No labels, no JSON, no markdown."
+        json_line = ('OUTPUT FORMAT — reply with ONLY a JSON object: {"prose": "<the full prose text>"}. '
+                     "Put the entire prose inside the prose string, properly escaped. "
+                     "No other text before or after the JSON.")
+        prompt = prompt.replace(plain_line, json_line) if plain_line in prompt else prompt + "\n" + json_line
     if direction:
         prompt += f"\nReader direction (honour it without breaking the cue sheet): {direction}"
+    if _prose_json_enabled():
+        prompt += '\nREMINDER: reply with ONLY the JSON object {"prose": "..."} — nothing else.'
     return prompt, _scene_cue_fallback(scene)
+
+
+def _prose_json_enabled() -> bool:
+    return bool(getattr(LLM, "prose_json", False))
+
+
+def _unwrap_prose_json(reply: str) -> str:
+    """Prose text from a JSON-mode reply (complete string); '' if absent."""
+    text = _prose_stream_prefix(reply or "")
+    return text
 
 
 def _render_scene(payload: dict) -> str:
     """Stage-3 leaf render: one scene cue sheet -> prose via 11_prose."""
     prompt, fallback = _build_render_prompt(payload)
     reply = LLM.complete(prompt)
+    if _prose_json_enabled():
+        reply = _unwrap_prose_json(reply) or reply
     return clean_narration(reply, fallback)
 
 
@@ -370,6 +393,9 @@ def _render_all(payload: dict, emit=None):
         for attempt in range(1, max_attempts + 1):
             send({"attempt": attempt, "leaf_index": idx})
             buf = ""
+            raw = ""
+            sent = 0
+            json_mode = _prose_json_enabled()
             reasoning_chars = [0]
 
             def _on_reasoning(t, _idx=idx):
@@ -379,8 +405,16 @@ def _render_all(payload: dict, emit=None):
             try:
                 with _LLM_LOCK:
                     for chunk in LLM.stream_send(prompt, on_reasoning=_on_reasoning):
-                        buf += chunk
-                        send({"text": chunk, "leaf_index": idx})
+                        if json_mode:
+                            raw += chunk
+                            p = _prose_stream_prefix(raw)
+                            if len(p) > sent:
+                                send({"text": p[sent:], "leaf_index": idx})
+                                sent = len(p)
+                                buf = p
+                        else:
+                            buf += chunk
+                            send({"text": chunk, "leaf_index": idx})
             except Exception as e:
                 reason = str(e)
                 buf = ""
@@ -466,6 +500,9 @@ class Handler(BaseHTTPRequestHandler):
 
         def worker():
             buf = ""
+            raw = ""
+            sent = 0
+            json_mode = _prose_json_enabled()
             reasoning_chars = [0]
 
             def _on_reasoning(t):
@@ -475,9 +512,22 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 with _LLM_LOCK:
                     for chunk in LLM.stream_send(prompt, on_reasoning=_on_reasoning):
-                        buf += chunk
-                        events_q.put({"text": chunk})  # 11_prose is plain text now
+                        if json_mode:
+                            raw += chunk
+                            p = _prose_stream_prefix(raw)
+                            if len(p) > sent:
+                                events_q.put({"text": p[sent:]})
+                                sent = len(p)
+                                buf = p
+                        else:
+                            buf += chunk
+                            events_q.put({"text": chunk})  # plain prose mode
                 if not buf.strip():
+                    if json_mode and raw.strip():
+                        events_q.put({"done": True, "rendered": False,
+                                      "error": "model did not return a valid {\"prose\": ...} JSON object",
+                                      "text": fallback})
+                        return
                     events_q.put({"done": True, "rendered": False,
                                   "error": (f"reasoning consumed the entire completion budget "
                                             f"({reasoning_chars[0]} thinking chars, no visible prose). "

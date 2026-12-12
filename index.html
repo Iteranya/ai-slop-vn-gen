@@ -126,6 +126,11 @@
         </label>
         <label style="flex:1;">Reasoning max tokens (blank = none) <input type="number" id="providerReasoningMax" min="0" step="1" placeholder="blank = no cap"></label>
       </div>
+      <div class="row">
+        <label style="display:flex; flex-direction:row; align-items:center; gap:6px; flex:1;">
+          <input type="checkbox" id="providerProseJson"> Prose as JSON <code>{"prose": "..."}</code> (helps tiny models aim at the prose field instead of overthinking)
+        </label>
+      </div>
       <p class="hint">Everything here applies live to the running server — no restart, no hardcoded values.
       Blank timeout = let the model run as long as it wants. On OpenRouter the completion budget is shared by
       reasoning + visible output, so raise this and/or cap reasoning effort when thinking starves the answer.</p>
@@ -584,6 +589,7 @@ async function loadProvider() {
     $("providerMaxTokens").value = cfg.max_tokens ?? "";
     $("providerReasoningEffort").value = cfg.reasoning_effort || "";
     $("providerReasoningMax").value = cfg.reasoning_max_tokens ?? "";
+    $("providerProseJson").checked = !!cfg.prose_json;
     $("providerStatus").textContent = cfg.has_key ? "a key is set server-side" : "no key set (fine for local models)";
   } catch (e) { $("providerStatus").textContent = "server config unreachable"; }
 }
@@ -598,6 +604,7 @@ $("providerApply").onclick = async () => {
     max_tokens: $("providerMaxTokens").value === "" ? null : parseInt($("providerMaxTokens").value, 10),
     reasoning_effort: $("providerReasoningEffort").value || "",
     reasoning_max_tokens: $("providerReasoningMax").value === "" ? null : parseInt($("providerReasoningMax").value, 10),
+    prose_json: $("providerProseJson").checked,
   };
   const r = await fetch("/config", {
     method: "POST", headers: { "Content-Type": "application/json" },
