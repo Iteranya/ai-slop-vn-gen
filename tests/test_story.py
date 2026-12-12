@@ -147,8 +147,8 @@ class OpenRouterCompatTests(unittest.TestCase):
         self.assertIn("X-Title", h)
         self.assertIn("HTTP-Referer", h)
         self.assertIn("include_usage", llm._payload("hi", stream=True).get("stream_options", {}))
-        self.assertEqual(llm._payload("hi")["max_completion_tokens"], 131072)
-        self.assertEqual(llm._payload("hi")["reasoning"]["max_tokens"], 4096)  # sane default cap
+        self.assertEqual(llm._payload("hi")["max_completion_tokens"], 8192)
+        self.assertEqual(llm._payload("hi")["reasoning"]["effort"], "minimal")  # sane default
         eff = OpenAICompatibleLLM(base_url="https://openrouter.ai/api/v1", model="m",
                                   reasoning_effort="low")
         self.assertEqual(eff._payload("hi")["reasoning"]["effort"], "low")

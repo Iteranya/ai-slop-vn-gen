@@ -102,9 +102,12 @@ def _reasoning_text(delta: dict) -> str:
 
 
 class OpenAICompatibleLLM:
-    # OpenRouter reasoning allocation cap (docs: 128,000 max). Used as the
-    # default shared reasoning+visible budget on OpenRouter only.
-    DEFAULT_OR_MAX_COMPLETION_TOKENS = 131072
+    # OpenRouter shared reasoning+visible budget default. The Liquid
+    # endpoint for LFM-1.7B caps completion at 8192 (top_provider), and
+    # reasoning.attempts that exceed it truncate with empty content;
+    # 8192 + minimal effort probes rendered reliably. Explicit
+    # max_tokens (arg/env) overrides this.
+    DEFAULT_OR_MAX_COMPLETION_TOKENS = 8192
 
     def __init__(self, base_url="", api_key="", model="", temperature=0.7,
                  timeout=None, max_tokens=None,
@@ -135,12 +138,11 @@ class OpenAICompatibleLLM:
             else (int(_env_rmax) if _env_rmax else None)
         if (self.reasoning_max_tokens is None and not self.reasoning_effort
                 and _is_openrouter(self.base_url)):
-            # Sane default: cap reasoning so it cannot eat the whole shared
-            # budget and starve the visible answer (docs-recommended
-            # alternative to a giant max_completion_tokens). 4096 tokens of
-            # thinking is generous for one scene; override via
-            # OPENROUTER_REASONING_MAX_TOKENS=0 (no cap) / _EFFORT.
-            self.reasoning_max_tokens = 4096
+            # Sane default: minimal reasoning effort so thinking cannot eat
+            # the whole shared budget and starve the visible answer
+            # (docs-recommended alternative to a giant max_completion_tokens).
+            # Override via OPENROUTER_REASONING_EFFORT / _MAX_TOKENS env.
+            self.reasoning_effort = "minimal"
 
     def _payload(self, prompt, stream=False):
         payload = {
