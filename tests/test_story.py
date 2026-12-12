@@ -186,6 +186,29 @@ class OpenRouterCompatTests(unittest.TestCase):
             self.assertEqual(load_api_key(_P("/nonexistent-root-xyz"), prefer_openrouter=True), "")
             self.assertEqual(load_api_key(_P("/nonexistent-root-xyz")), "arliai-key")
 
+    def test_apply_config_full_ai_channel(self):
+        import serve
+        attrs = ("base_url", "model", "timeout", "temperature", "max_tokens",
+                 "reasoning_effort", "reasoning_max_tokens", "api_key")
+        old = {a: getattr(serve.LLM, a) for a in attrs}
+        try:
+            cfg = serve._apply_config({
+                "base_url": "https://openrouter.ai/api/v1",
+                "model": "liquid/lfm-3-1.7b:free", "api_key": None,
+                "timeout": None, "temperature": 0.9, "max_tokens": 200000,
+                "reasoning_effort": "minimal", "reasoning_max_tokens": 2048})
+            self.assertEqual(cfg["max_tokens"], 200000)
+            self.assertEqual(cfg["reasoning_effort"], "minimal")
+            self.assertEqual(cfg["reasoning_max_tokens"], 2048)
+            self.assertEqual(cfg["temperature"], 0.9)
+            self.assertIsNone(cfg["timeout"])
+            payload = serve.LLM._payload("hi")
+            self.assertEqual(payload["max_completion_tokens"], 200000)
+            self.assertEqual(payload["reasoning"]["max_tokens"], 2048)
+        finally:
+            for a, v in old.items():
+                setattr(serve.LLM, a, v)
+
     def test_message_text_never_substitutes_reasoning(self):
         self.assertEqual(_message_text({"content": "real prose"}), "real prose")
         self.assertEqual(_message_text({"content": None, "reasoning": "just thinking"}), "")

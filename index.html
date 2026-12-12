@@ -108,6 +108,27 @@
         <input type="text" id="providerKey" placeholder="leave blank to keep the current key" autocomplete="off">
       </label>
       <div class="row">
+        <label style="flex:1;">Timeout (seconds; blank = none) <input type="number" id="providerTimeout" min="0" step="1" placeholder="blank = no timeout"></label>
+        <label style="flex:1;">Temperature <input type="number" id="providerTemperature" min="0" max="2" step="0.05"></label>
+        <label style="flex:1;">Max completion tokens (blank = provider default) <input type="number" id="providerMaxTokens" min="0" step="1" placeholder="e.g. 200000"></label>
+      </div>
+      <div class="row">
+        <label style="flex:1;">Reasoning effort
+          <select id="providerReasoningEffort">
+            <option value="">provider default</option>
+            <option value="minimal">minimal</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+            <option value="xhigh">xhigh</option>
+          </select>
+        </label>
+        <label style="flex:1;">Reasoning max tokens (blank = none) <input type="number" id="providerReasoningMax" min="0" step="1" placeholder="blank = no cap"></label>
+      </div>
+      <p class="hint">Everything here applies live to the running server — no restart, no hardcoded values.
+      Blank timeout = let the model run as long as it wants. On OpenRouter the completion budget is shared by
+      reasoning + visible output, so raise this and/or cap reasoning effort when thinking starves the answer.</p>
+      <div class="row">
         <label style="display:flex; flex-direction:row; align-items:center; gap:6px;">
           <input type="checkbox" id="providerClearKey"> clear key
         </label>
@@ -468,6 +489,11 @@ async function loadProvider() {
     const cfg = await (await fetch("/config")).json();
     $("providerBase").value = cfg.base_url || "";
     $("providerModel").value = cfg.model || "";
+    $("providerTimeout").value = cfg.timeout ?? "";
+    $("providerTemperature").value = cfg.temperature ?? "";
+    $("providerMaxTokens").value = cfg.max_tokens ?? "";
+    $("providerReasoningEffort").value = cfg.reasoning_effort || "";
+    $("providerReasoningMax").value = cfg.reasoning_max_tokens ?? "";
     $("providerStatus").textContent = cfg.has_key ? "a key is set server-side" : "no key set (fine for local models)";
   } catch (e) { $("providerStatus").textContent = "server config unreachable"; }
 }
@@ -477,6 +503,11 @@ $("providerApply").onclick = async () => {
     base_url: $("providerBase").value.trim(),
     model: $("providerModel").value.trim(),
     api_key: $("providerClearKey").checked ? "" : (keyEl.value || null),
+    timeout: $("providerTimeout").value === "" ? null : parseInt($("providerTimeout").value, 10),
+    temperature: $("providerTemperature").value === "" ? null : parseFloat($("providerTemperature").value),
+    max_tokens: $("providerMaxTokens").value === "" ? null : parseInt($("providerMaxTokens").value, 10),
+    reasoning_effort: $("providerReasoningEffort").value || "",
+    reasoning_max_tokens: $("providerReasoningMax").value === "" ? null : parseInt($("providerReasoningMax").value, 10),
   };
   const r = await fetch("/config", {
     method: "POST", headers: { "Content-Type": "application/json" },

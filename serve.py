@@ -44,7 +44,21 @@ _LLM_LOCK = threading.Lock()
 
 def _config_dict() -> dict:
     return {"base_url": LLM.base_url, "model": LLM.model,
-            "has_key": bool(LLM.api_key), "timeout": LLM.timeout}
+            "has_key": bool(LLM.api_key), "timeout": LLM.timeout,
+            "temperature": LLM.temperature,
+            "max_tokens": LLM.max_tokens,
+            "reasoning_effort": LLM.reasoning_effort,
+            "reasoning_max_tokens": LLM.reasoning_max_tokens}
+
+
+def _opt_int(payload: dict, key: str):
+    raw = payload.get(key)
+    if raw in (None, ""):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} must be an integer")
 
 
 def _apply_config(payload: dict) -> dict:
@@ -75,6 +89,14 @@ def _apply_config(payload: dict) -> dict:
             except (TypeError, ValueError):
                 val = 0
             LLM.timeout = val or None
+        if "temperature" in payload and payload.get("temperature") not in (None, ""):
+            LLM.temperature = float(payload["temperature"])
+        if "max_tokens" in payload:
+            LLM.max_tokens = _opt_int(payload, "max_tokens") or None
+        if "reasoning_effort" in payload:
+            LLM.reasoning_effort = (payload.get("reasoning_effort") or "").strip() or None
+        if "reasoning_max_tokens" in payload:
+            LLM.reasoning_max_tokens = _opt_int(payload, "reasoning_max_tokens") or None
     return _config_dict()
 
 
@@ -359,12 +381,24 @@ class Handler(BaseHTTPRequestHandler):
 
         def worker():
             buf = ""
+            reasoning_chars = [0]
+
+            def _on_reasoning(t):
+                reasoning_chars[0] += len(t)
+                events_q.put({"thinking": t})
+
             try:
                 with _LLM_LOCK:
-                    for chunk in LLM.stream_send(
-                            prompt, on_reasoning=lambda t: events_q.put({"thinking": t})):
+                    for chunk in LLM.stream_send(prompt, on_reasoning=_on_reasoning):
                         buf += chunk
                         events_q.put({"text": chunk})  # 11_prose is plain text now
+                if not buf.strip():
+                    events_q.put({"done": True, "rendered": False,
+                                  "error": (f"reasoning consumed the entire completion budget "
+                                            f"({reasoning_chars[0]} thinking chars, no visible prose). "
+                                            "Raise max_completion_tokens or cap reasoning effort."),
+                                  "text": fallback})
+                    return
                 full = clean_narration(buf, fallback)
                 events_q.put({"done": True, "rendered": True, "text": full})
             except Exception as e:
