@@ -30,7 +30,15 @@ from models import (
     ActNode, BeatNode, BranchConfig, CastMember, Event, EventNode,
     Persona, SceneNode, SceneTree, Story, StoryRequest, WorldSpec,
 )
-from parser import extract_json_object, parse_cue_sheet
+from parser import (
+    extract_numbered_list,
+    parse_cast_blocks,
+    parse_cue_sheet,
+    parse_labeled,
+    parse_scene_blocks,
+    plain_text_field,
+    split_blocks,
+)
 from prompts import fill
 
 
@@ -92,46 +100,39 @@ def _complete(llm, prompt: str, on_chunk=None, on_reasoning=None) -> str:
     raise GenerationError("llm call", f"unsupported llm object: {type(llm).__name__}")
 
 
-def _query(step: str, prompt_key: str, variables: dict, llm, validate,
-           on_chunk=None, on_thinking=None):
-    """One structured call: fill -> complete -> tolerant JSON -> validate.
+def _query_text(step: str, prompt_key: str, variables: dict, llm, validate,
+                on_chunk=None, on_thinking=None):
+    """One plain-text call: fill -> complete -> validate(parsed text).
 
     Retries once with a correction note (tiny models drift format),
     then raises GenerationError naming the step with a reply snippet.
+    validate(text) returns the parsed value or raises ValueError.
     """
     prompt = fill(prompt_key, **variables)
     last_err = None
+    text = ""
     for attempt in range(2):
         try:
             text = _complete(llm, prompt, on_chunk=on_chunk, on_reasoning=on_thinking)
         except GenerationError as e:
             raise GenerationError(step, str(e)) from e
         try:
-            return validate(extract_json_object(text)), text
-        except Exception as e:  # JSON broken or shape wrong -> one corrected retry
+            return validate(text)
+        except Exception as e:  # shape wrong -> one corrected retry
             last_err = e
             prompt = (fill(prompt_key, **variables) +
-                      "\n\nIMPORTANT: the previous reply was not usable "
-                      f"({type(e).__name__}: {e}). Reply with ONLY valid JSON matching "
-                      "the requested schema — no markdown, no commentary.")
+                      "\n\nIMPORTANT: the previous reply was unusable "
+                      f"({type(e).__name__}: {e}). Reply with ONLY the requested "
+                      "plain-text format — no JSON, no markdown fences, no commentary.")
     raise GenerationError(step, f"reply did not parse after retry ({last_err}); "
                                 f"reply begins {_snippet(text)}")
 
 
-def _field(data: dict, key: str) -> str:
-    v = data.get(key)
-    if not isinstance(v, str) or not v.strip():
-        raise ValueError(f"missing/empty {key!r}")
-    return v.strip()
-
-
-def _list_field(data: dict, key: str, expected: int | None = None) -> list:
-    v = data.get(key)
-    if not isinstance(v, list) or not v:
-        raise ValueError(f"missing/empty list {key!r}")
-    if expected is not None and len(v) != expected:
-        raise ValueError(f"{key!r} has {len(v)} items, expected exactly {expected}")
-    return v
+def _blocks_exact(text: str, expected: int) -> list[str]:
+    blocks = split_blocks(text)
+    if len(blocks) != expected:
+        raise ValueError(f"expected exactly {expected} blocks, got {len(blocks)}")
+    return blocks
 
 
 def generate_scene_tree(seed: str, llm, premise: str = "", title: str = "",
@@ -156,47 +157,46 @@ def generate_scene_tree(seed: str, llm, premise: str = "", title: str = "",
 
     def q(step_name, key, variables, validate):
         step(step_name)
-        value, _text = _query(step_name, key, variables, llm, validate,
-                              on_chunk=on_chunk, on_thinking=on_thinking)
-        return value
+        return _query_text(step_name, key, variables, llm, validate,
+                           on_chunk=on_chunk, on_thinking=on_thinking)
 
     # --- Stage 1: world kernel, tone, glossary, roles ---------------------
-    world_data = q("01_world", "01_world", {"premise": premise},
-                   lambda d: (_field(d, "world_details"), _field(d, "tone_compass")))
-    world_details, tone_compass = world_data
+    def _world_validate(text):
+        f = parse_labeled(text)
+        details = (f.get("world details") or "").strip()
+        tone_compass = (f.get("tone compass") or "").strip()
+        if not details:
+            raise ValueError("missing WORLD DETAILS block")
+        if not tone_compass:
+            raise ValueError("missing TONE COMPASS line")
+        return details, tone_compass
+
+    world_details, tone_compass = q("01_world", "01_world", {"premise": premise}, _world_validate)
     tone = (tone_override or "").strip() or tone_compass or "Balanced dramatic storytelling."
     world = WorldSpec(world_details=world_details, tone_compass=tone)
     world.glossary_details = q("02_glossary", "02_glossary",
                                {"seed": seed, "tone": tone, "world_kernel": world_details},
-                               lambda d: _field(d, "glossary_details"))
+                               plain_text_field)
     world.roles_details = q("03_roles", "03_roles",
                             {"seed": seed, "tone": tone, "world_kernel": world_details},
-                            lambda d: _field(d, "roles_details"))
+                            plain_text_field)
 
     # --- Stage 1: cast roster + isolated sandbox per member ----------------
-    def _cast_validate(d):
-        raw = _list_field(d, "cast")
-        cast = []
-        for i, item in enumerate(raw, 1):
-            if not isinstance(item, dict):
-                raise ValueError("cast entry is not an object")
-            cid = str(item.get("char_id") or f"CHAR_{i:02d}").strip()
-            cast.append(CastMember(
-                char_id=cid,
-                name=str(item.get("name") or "").strip(),
-                roster_details=str(item.get("roster_details") or "").strip(),
-            ))
-        return cast
+    def _cast_validate(text):
+        return [CastMember(char_id=c["char_id"], name=c["name"],
+                           roster_details=c["roster_details"])
+                for c in parse_cast_blocks(text)]
 
     cast = q("04_cast_roster", "04_cast_roster",
              {"seed": seed, "tone": tone, "world_kernel": world_details,
               "roles": world.roles_details}, _cast_validate)
+    valid_ids = {m.char_id for m in cast}
     for member in cast:
         single = f"{member.char_id} {member.name}: {member.roster_details}".strip()
         details = q("05_character_sandbox", "05_character_sandbox",
                     {"seed": seed, "tone": tone, "world_kernel": world_details,
                      "single_cast_entry": single},
-                    lambda d: _field(d, "character_details"))
+                    plain_text_field)
         member.character_details = details
     protagonist = cast[0]
     protagonist_card = (f"{protagonist.char_id} {protagonist.name}: "
@@ -204,10 +204,22 @@ def generate_scene_tree(seed: str, llm, premise: str = "", title: str = "",
     all_char_ids = ", ".join(m.char_id for m in cast)
 
     # --- Stage 2: acts ------------------------------------------------------
+    def _acts_validate(text):
+        items = extract_numbered_list(text)
+        if len(items) != cfg.acts:
+            raise ValueError(f"expected exactly {cfg.acts} act summaries, got {len(items)}")
+        return items
+
+    def _scene_blocks_exact(text, expected):
+        blocks = parse_scene_blocks(text, valid_ids)
+        if len(blocks) != expected:
+            raise ValueError(f"expected exactly {expected} scene blocks, got {len(blocks)}")
+        return blocks
+
     act_summaries = q("06_acts", "06_acts",
                       {"seed": premise, "tone": tone, "world_kernel": world_details,
                        "protagonist_card": protagonist_card, "branch_acts": cfg.acts},
-                      lambda d: [str(s).strip() for s in _list_field(d, "acts", cfg.acts)])
+                      _acts_validate)
 
     acts: list[ActNode] = []
     previous_beats: list[str] = []
@@ -220,7 +232,7 @@ def generate_scene_tree(seed: str, llm, premise: str = "", title: str = "",
                        {"tone": tone, "narrative_phase": act_phase, "act_data": summary,
                         "previous_beats": "\n\n".join(previous_beats) or "(none yet)",
                         "branch_beats": cfg.beats_per_act},
-                       lambda d: [str(s).strip() for s in _list_field(d, "beats", cfg.beats_per_act)])
+                       lambda t: _blocks_exact(t, cfg.beats_per_act))
         act_node = ActNode(act_idx=act_idx, summary=summary)
         for beat_idx, beat_text in enumerate(beat_texts, 1):
             phase = get_phase(act_idx, cfg.acts, beat_idx=beat_idx, total_beats=cfg.beats_per_act)
@@ -232,7 +244,7 @@ def generate_scene_tree(seed: str, llm, premise: str = "", title: str = "",
                             {"tone": tone, "narrative_phase": phase, "beat_data": beat_text,
                              "previous_events": "\n\n".join(previous_events) or "(none yet)",
                              "branch_events": cfg.events_per_beat},
-                            lambda d: [str(s).strip() for s in _list_field(d, "events", cfg.events_per_beat)])
+                            lambda t: _blocks_exact(t, cfg.events_per_beat))
             for event_idx, event_text in enumerate(event_texts, 1):
                 event_node = EventNode(
                     event_id=f"event_{act_idx:02d}_{beat_idx:02d}_{event_idx:02d}",
@@ -244,14 +256,12 @@ def generate_scene_tree(seed: str, llm, premise: str = "", title: str = "",
                                 "all_char_ids": all_char_ids, "event_data": event_text,
                                 "previous_scenes": "\n\n".join(previous_scenes) or "(none yet)",
                                 "branch_scenes": cfg.scenes_per_event},
-                               lambda d: _list_field(d, "scenes", cfg.scenes_per_event))
+                               lambda t: _scene_blocks_exact(t, cfg.scenes_per_event))
                 for scene_idx, sobj in enumerate(scene_objs, 1):
-                    if not isinstance(sobj, dict):
-                        raise ValueError("scene entry is not an object")
                     leaf += 1
                     details = str(sobj.get("scene_details") or "").strip()
                     present = [str(c) for c in (sobj.get("present_characters") or [])]
-                    present = [c for c in present if c in {m.char_id for m in cast}] \
+                    present = [c for c in present if c in valid_ids] \
                         or ([cast[0].char_id] if cast else [])
                     event_node.scenes.append(SceneNode(
                         scene_id=f"scene_{act_idx:02d}_{beat_idx:02d}_{event_idx:02d}_{scene_idx:02d}",

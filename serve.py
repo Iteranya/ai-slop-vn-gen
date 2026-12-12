@@ -293,14 +293,7 @@ def _render_scene(payload: dict) -> str:
     """Stage-3 leaf render: one scene cue sheet -> prose via 11_prose."""
     prompt, fallback = _build_render_prompt(payload)
     reply = LLM.complete(prompt)
-    try:
-        prose = extract_json_object(reply).get("prose") or ""
-    except Exception:
-        prose = ""
-        m = re.search(r'"prose"\s*:\s*"(.*)"\s*}\s*$', reply or "", re.S)
-        if m:
-            prose = m.group(1).encode().decode("unicode_escape", errors="ignore")
-    return clean_narration(prose, fallback)
+    return clean_narration(reply, fallback)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -366,23 +359,13 @@ class Handler(BaseHTTPRequestHandler):
 
         def worker():
             buf = ""
-            sent = ""
             try:
                 with _LLM_LOCK:
                     for chunk in LLM.stream_send(
                             prompt, on_reasoning=lambda t: events_q.put({"thinking": t})):
                         buf += chunk
-                        prefix = _prose_stream_prefix(buf)
-                        if len(prefix) > len(sent) and prefix.startswith(sent):
-                            events_q.put({"text": prefix[len(sent):]})
-                            sent = prefix
-                try:
-                    prose = extract_json_object(buf).get("prose") or sent
-                except Exception:
-                    prose = sent
-                full = clean_narration(prose, fallback)
-                if full.startswith(sent) and len(full) > len(sent):
-                    events_q.put({"text": full[len(sent):]})
+                        events_q.put({"text": chunk})  # 11_prose is plain text now
+                full = clean_narration(buf, fallback)
                 events_q.put({"done": True, "rendered": True, "text": full})
             except Exception as e:
                 events_q.put({"done": True, "rendered": False,

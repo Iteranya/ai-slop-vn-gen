@@ -8,12 +8,17 @@ Design Principles:
 4. {narrative_phase} controls pacing (keeping tension taut early on, unlocking
    earned resolution/payoff in the final act/beat).
 5. Downstream steps (07-11) drop the global {seed} to stay lean (~800-1,200 tokens).
+
+Output formats are plain text by default — labeled lines, numbered lists,
+blank-line-separated cue cards. JSON is used ONLY where structure is real
+(the cast roster's ID/name list). Demanding JSON for a single prose field
+just makes tiny models waste tokens on escaping and break on stray quotes.
 """
 
 SYSTEM = (
-    "You are an automated narrative engine micro-service. You must reply strictly "
-    "in valid JSON matching the requested schema. Do not emit markdown "
-    "wrappers, chatter, or commentary."
+    "You are an automated narrative engine micro-service. Reply ONLY in the "
+    "exact plain-text format requested. No JSON, no markdown, no wrappers, "
+    "no chatter or commentary."
 )
 
 PROMPTS = {
@@ -30,15 +35,13 @@ TASK:
 1. Define the world's core rules, physical realities, central pressures or charms,
    and what is at stake for ordinary people living here. Match the atmosphere implied
    by the premise—do not force it to be darker or lighter than intended.
-2. Write a concise 1-sentence "tone_compass" summarizing the genre, emotional mood,
+2. Write a concise 1-sentence "tone compass" summarizing the genre, emotional mood,
    and boundary of this story (e.g., "Warm, defiant political drama; sharp stakes
    with earned hope, never nihilistic" or "Cozy comedic slice-of-life; witty banter").
 
-OUTPUT_JSON:
-{
-  "world_details": "one plain-text field: the full rich world description",
-  "tone_compass": "one concise sentence defining the exact tone and emotional mood"
-}
+OUTPUT FORMAT — reply with exactly these two labeled blocks, nothing else:
+WORLD DETAILS: <the full rich world description>
+TONE COMPASS: <one concise sentence defining the exact tone and emotional mood>
 """,
 
 "02_glossary": """\
@@ -57,8 +60,7 @@ competing interests, notable flora/fauna, key resources, places, and technology.
 Explain what each term is, why people care about it, and what tension or value it creates,
 staying true to the tone compass.
 
-OUTPUT_JSON:
-{"glossary_details": "one plain-text field: the full rich description of this world's key terms"}
+OUTPUT FORMAT — reply with ONLY the plain-text description. No labels, no JSON.
 """,
 
 "03_roles": """\
@@ -71,16 +73,12 @@ INPUT (tone compass):
 INPUT (world kernel):
 {world_kernel}
 
-INPUT (glossary):
-{glossary}
-
 TASK:
 Describe this society's primary roles and professions in rich plain text.
 Focus on daily pressures, social friction, pride, and misunderstandings between roles.
 Why do these professions clash, depend on each other, or distrust each other?
 
-OUTPUT_JSON:
-{"roles_details": "one plain-text field: the full rich description of this society's roles"}
+OUTPUT FORMAT — reply with ONLY the plain-text description. No labels, no JSON.
 """,
 
 "04_cast_roster": """\
@@ -102,8 +100,10 @@ blind spot or secret, and a reason their dynamic with others creates compelling 
 IMPORTANT: If the seed names mandatory cast members, they MUST be CHAR_01 and CHAR_02
 in the order named, described as the seed specifies.
 
-OUTPUT_JSON:
-{"cast": [{"char_id": "CHAR_01", "name": "...", "roster_details": "one plain-text field: role, core desire, personal flaw or blind spot"}]}
+OUTPUT FORMAT — one block per person, blocks separated by a blank line:
+CHAR_01
+Name: <name>
+Details: <role, core desire, personal flaw or blind spot>
 """,
 
 "05_character_sandbox": """\
@@ -127,8 +127,7 @@ Write a rich, detailed character profile for ONLY the character above.
 - Describe their distinct physical mannerisms, speech cadence, and how they react under pressure.
 DO NOT mention or invent any other cast members.
 
-OUTPUT_JSON:
-{"char_id": "...", "name": "...", "character_details": "one plain-text field: gender, personality, voice, internal conflict, and visual markers"}
+OUTPUT FORMAT — reply with ONLY the plain-text profile. No labels, no JSON.
 """,
 
 # ==============================================================================
@@ -159,8 +158,9 @@ CRITICAL RULES:
 2. PACING DISCIPLINE: Do not resolve the central conflict inside Act 1 or Middle Acts. Save the resolution for the Final Act.
 3. Act N must pick up cleanly where Act N-1 ended.
 
-OUTPUT_JSON:
-{"acts": ["Chronological summary of Act 1...", "Chronological summary of Act 2...", "Chronological summary of Act 3..."]}
+OUTPUT FORMAT — a numbered list, exactly {branch_acts} items, each summary on ONE line:
+1. <chronological summary of Act 1>
+2. <chronological summary of Act 2>
 """,
 
 "07_beats": """\
@@ -184,11 +184,7 @@ Output each beat as a concise 3-line dramatic card:
 - FRICTION: The obstacle, opposing goal, misunderstanding, or pressure creating tension.
 - SHIFT: The new reality or change in momentum at the end of this beat (connect using THEREFORE or BUT).
 
-OUTPUT_JSON:
-{"beats": [
-  "- OBJECTIVE: ...\\n- FRICTION: ...\\n- SHIFT: ...",
-  "- OBJECTIVE: ...\\n- FRICTION: ...\\n- SHIFT: ..."
-]}
+OUTPUT FORMAT — the beat cards separated by a blank line. Nothing else.
 """,
 
 "08_events": """\
@@ -215,11 +211,7 @@ Output each event as a strict 4-line action card:
 
 RULE: Time strictly moves forward. Never restage an event that already happened.
 
-OUTPUT_JSON:
-{"events": [
-  "- WHERE: ...\\n- ACTION: ...\\n- COUNTERPLAY: ...\\n- CONSEQUENCE: ...",
-  "- WHERE: ...\\n- ACTION: ...\\n- COUNTERPLAY: ...\\n- CONSEQUENCE: ..."
-]}
+OUTPUT FORMAT — the event cards separated by a blank line. Nothing else.
 """,
 
 "09_scenes": """\
@@ -246,15 +238,12 @@ DO NOT WRITE STORY PROSE. Write a telegraphic Director's Cue Sheet for each scen
 - TURN: A subtle shift, reveal, sensory clue, emotional breakthrough, or unexpected snag.
 - END STATE: The exact physical positioning and emotional state at the final second.
 
-Use ONLY valid IDs from [{all_char_ids}] in "present_characters".
-
-OUTPUT_JSON:
-{"scenes": [
-  {
-    "scene_details": "- FOCUS: ...\\n- DYNAMIC: ...\\n- TURN: ...\\n- END STATE: ...",
-    "present_characters": ["CHAR_01", "CHAR_02"]
-  }
-]}
+OUTPUT FORMAT — one block per scene, blocks separated by a blank line. Each block starts with the characters present, then the cue lines:
+CHARACTERS: <comma-separated valid IDs present, chosen ONLY from: {all_char_ids}>
+- FOCUS: ...
+- DYNAMIC: ...
+- TURN: ...
+- END STATE: ...
 """,
 
 # ==============================================================================
@@ -276,8 +265,7 @@ Write one rich, visually evocative image-generation prompt for ONLY the scene ab
 Match the lighting, color palette, mood, and posture to the tone compass and scene's emotional turn
 (whether tense, warm, awe-inspiring, chaotic, or peaceful). Weave character visual details naturally.
 
-OUTPUT_JSON:
-{"image_prompt": "one plain-text field: atmospheric diffusion prompt"}
+OUTPUT FORMAT — reply with ONLY the plain-text image prompt. No labels, no JSON.
 """,
 
 "11_prose": """\
@@ -306,8 +294,7 @@ MANDATORY RULES:
 4. STRICT CONTINUITY: Pick up smoothly from the end of the previous scene without repeating its lines.
 5. STRICT BOUNDARY: Dramatize ONLY this cue sheet. Stop when END STATE is reached.
 
-OUTPUT_JSON:
-{"prose": "one plain-text field: the prose of this scene"}
+OUTPUT FORMAT — reply with ONLY the plain prose text. No labels, no JSON, no markdown.
 """,
 }
 
@@ -322,8 +309,7 @@ def fill(prompt_name: str, **variables) -> str:
 
 # ---------------------------------------------------------------------------
 # Back-compat runtime narration (serve.py / play_terminal.py still render
-# flattened Story events; the fractal tree itself does not render prose —
-# prompt 11_prose is the leaf renderer when that stage is wired up).
+# flattened Story events; the fractal tree itself renders via 11_prose).
 # ---------------------------------------------------------------------------
 
 def narration_prompt(story, event, previous_beats, recent_prose, direction=""):

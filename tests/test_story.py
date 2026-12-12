@@ -43,42 +43,39 @@ def make_fake_llm(record: list):
     def fake(prompt: str) -> str:
         record.append(prompt)
         if "Define the world's core rules" in prompt:
-            return json.dumps({"world_details": "SENTINEL_WORLD a ferry island world.",
-                               "tone_compass": "Dry harbour drama with earned warmth."})
+            return ("WORLD DETAILS: SENTINEL_WORLD a ferry island world.\n"
+                    "TONE COMPASS: Dry harbour drama with earned warmth.")
         if "Describe the important terms" in prompt:
-            return json.dumps({"glossary_details": "SENTINEL_GLOSSARY the night route."})
+            return "SENTINEL_GLOSSARY the night route."
         if "Describe this society's primary roles" in prompt:
-            return json.dumps({"roles_details": "SENTINEL_ROLES clerks and captains."})
+            return "SENTINEL_ROLES clerks and captains."
         if "Create a cast of 4" in prompt:
-            return json.dumps({"cast": [
-                {"char_id": "CHAR_01", "name": "Ilya", "roster_details": "ex-operator, guilt"},
-                {"char_id": "CHAR_02", "name": "Inspector", "roster_details": "auditor"},
-                {"char_id": "CHAR_03", "name": "Captain", "roster_details": "ferry master"},
-                {"char_id": "CHAR_04", "name": "Clerk", "roster_details": "booth hand"},
-            ]})
+            return ("CHAR_01\nName: Ilya\nDetails: ex-operator, guilt\n\n"
+                    "CHAR_02\nName: Inspector\nDetails: auditor\n\n"
+                    "CHAR_03\nName: Captain\nDetails: ferry master\n\n"
+                    "CHAR_04\nName: Clerk\nDetails: booth hand")
         if "rich, detailed character profile for ONLY" in prompt:
             m = re.search(r"CHAR_\d+", prompt)
             cid = m.group(0) if m else "CHAR_01"
-            return json.dumps({"char_id": cid, "name": "X",
-                               "character_details": f"SENTINEL_CARD_{cid} detailed person."})
+            return f"SENTINEL_CARD_{cid} detailed person."
         if "Partition the chronological timeline" in prompt:
             n = _count(prompt, 3)
-            return json.dumps({"acts": [f"SENTINEL_ACT{i+1} summary." for i in range(n)]})
+            return "\n".join(f"{i+1}. SENTINEL_ACT{i+1} summary." for i in range(n))
         if "Divide this Act into exactly" in prompt:
             n = _count(prompt, 2)
-            return json.dumps({"beats": [
-                f"- OBJECTIVE: b{i}.\n- FRICTION: f{i}.\n- SHIFT: s{i}." for i in range(n)]})
+            return "\n\n".join(
+                f"- OBJECTIVE: b{i}.\n- FRICTION: f{i}.\n- SHIFT: s{i}." for i in range(n))
         if "Turn this Beat into exactly" in prompt:
             n = _count(prompt, 2)
-            return json.dumps({"events": [
+            return "\n\n".join(
                 f"- WHERE: place{i}.\n- ACTION: a{i}.\n- COUNTERPLAY: c{i}.\n- CONSEQUENCE: k{i}."
-                for i in range(n)]})
+                for i in range(n))
         if "Break this Event into exactly" in prompt:
             n = _count(prompt, 1)
-            return json.dumps({"scenes": [
-                {"scene_details": f"- FOCUS: foc{i}.\n- DYNAMIC: dyn{i}.\n- TURN: turn{i}.\n- END STATE: end{i}.",
-                 "present_characters": ["CHAR_01", "CHAR_02"]}
-                for i in range(n)]})
+            return "\n\n".join(
+                f"CHARACTERS: CHAR_01, CHAR_02\n- FOCUS: foc{i}.\n- DYNAMIC: dyn{i}.\n"
+                f"- TURN: turn{i}.\n- END STATE: end{i}."
+                for i in range(n))
         return ""
     return fake
 
@@ -211,7 +208,7 @@ class ServeTests(unittest.TestCase):
             def complete(self, prompt):
                 # object attribute assignment on class attr via instance below
                 FakeLLM.prompt = prompt
-                return json.dumps({"prose": "Rendered prose with <channel> tags."})
+                return "Rendered prose with <channel> tags."
         old = serve.LLM
         fake = FakeLLM()
         serve.LLM = fake

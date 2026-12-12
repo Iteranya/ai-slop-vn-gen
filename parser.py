@@ -216,3 +216,87 @@ def parse_cue_sheet(text: str, labels: list[str]) -> dict[str, str]:
         elif current and line:
             out[current] = (out[current] + " " + line).strip()
     return out
+
+
+parse_labeled = _labeled
+
+
+def plain_text_field(text: str) -> str:
+    """Single-field plain-text reply: strip fences, reject empty."""
+    t = (text or "").strip()
+    if t.startswith("```"):
+        lines = t.splitlines()[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        t = "\n".join(lines).strip()
+    if not t:
+        raise ValueError("empty plain-text reply")
+    return t
+
+
+def extract_numbered_list(text: str) -> list[str]:
+    items = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        line = re.sub(r"^\d+\s*[.)\]:-]\s*", "", line)
+        line = line.lstrip("-*•").strip()
+        if line:
+            items.append(line)
+    return items
+
+
+def split_blocks(text: str) -> list[str]:
+    """Blank-line-separated blocks (cue cards), stripped, non-empty."""
+    return [b.strip() for b in re.split(r"\n\s*\n", (text or "").strip()) if b.strip()]
+
+
+def parse_cast_blocks(text: str) -> list[dict]:
+    """04_cast_roster reply -> [{char_id, name, roster_details}].
+
+    Block shape:
+        CHAR_01
+        Name: ...
+        Details: ...
+    IDs fall back to positional CHAR_NN when the label line is missing.
+    """
+    cast = []
+    for i, block in enumerate(split_blocks(text), 1):
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        m = re.match(r"(CHAR_\d+)\s*:?\s*(.*)$", lines[0], re.I)
+        cid = m.group(1).upper() if m else f"CHAR_{i:02d}"
+        rest = lines[1:] if m else lines
+        if m and m.group(2).strip():
+            rest = [m.group(2).strip()] + rest
+        f = _labeled("\n".join(rest))
+        details = f.get("details") or f.get("roster_details") or " ".join(rest)
+        cast.append({"char_id": cid, "name": f.get("name", ""),
+                     "roster_details": details})
+    if not cast:
+        raise ValueError("no cast blocks parsed")
+    return cast
+
+
+def parse_scene_blocks(text: str, valid_ids: set[str]) -> list[dict]:
+    """09_scenes reply -> [{scene_details, present_characters}].
+
+    Block shape: first line 'CHARACTERS: CHAR_01, CHAR_03', then cue lines.
+    """
+    scenes = []
+    for block in split_blocks(text):
+        lines = [ln.rstrip() for ln in block.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        present: list[str] = []
+        cue_lines = lines
+        m = re.match(r"characters?\s*:\s*(.*)$", lines[0], re.I)
+        if m:
+            present = [c.upper() for c in re.findall(r"CHAR_\d+", m.group(1), re.I)]
+            present = [c for c in present if c in valid_ids]
+            cue_lines = lines[1:]
+        scenes.append({"scene_details": "\n".join(cue_lines).strip(),
+                       "present_characters": present})
+    if not scenes:
+        raise ValueError("no scene blocks parsed")
+    return scenes
